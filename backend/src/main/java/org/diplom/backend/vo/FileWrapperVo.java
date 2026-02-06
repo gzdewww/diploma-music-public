@@ -1,7 +1,9 @@
 package org.diplom.backend.vo;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.apache.commons.io.FilenameUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -9,12 +11,14 @@ import java.io.IOException;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class FileWrapperVo {
-    private final byte[] bytes;
-    private final String fileName;
-    private final String extension;
-    private final String contentType;
-    private final long size;
+    private byte[] bytes;
+    private String fileName;
+    private String extension;
+    private String contentType;
+    private long size;
 
     public FileWrapperVo(MultipartFile file) throws IOException {
         this.bytes = file.getBytes();
