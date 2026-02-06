@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <changeSet id="1" author="fortuunn5">
+        <sql>
+            create table genre
+            (
+                id   bigserial primary key  not null,
+                name character varying(100) not null
+            );
+            create unique index genre_name_key on genre using btree (name);
+        </sql>
+    </changeSet>
+    <changeSet id="2" author="fortuunn5">
+        <sql>
+            create table role
+            (
+                id          bigserial primary key not null,
+                name        character varying(20) not null,
+                description text
+            );
+            create unique index role_name_key on role using btree (name);
+        </sql>
+    </changeSet>
+    <changeSet id="3" author="fortuunn5">
+        <sql>
+            create table user_table
+            (
+                id              bigserial primary key  not null,
+                email           character varying(255) not null,
+                display_name    character varying(50)  not null,
+                bio             text,
+                is_verified     boolean                not null default false,
+                token_balance   numeric(38, 2)         not null default 0.00,
+                created_at      timestamp(6) without time zone not null default current_timestamp,
+                last_updated_at timestamp(6) without time zone not null default current_timestamp,
+                role_id         bigint,
+                foreign key (role_id) references role (id)
+                    match simple on update no action on delete no action,
+                constraint token_balance_non_negative CHECK (token_balance >= 0)
+            );
+            create unique index user_table_display_name_key on user_table using btree (display_name);
+            create unique index user_table_email_key on user_table using btree (email);
+        </sql>
+    </changeSet>
+    <changeSet id="4" author="fortuunn5">
+        <sql>
+            create table track
+            (
+                id              bigserial primary key not null,
+                title           text                  not null,
+                is_published    boolean               not null default false,
+                is_hidden       boolean               not null default false,
+                is_archived     boolean               not null default false,
+                published_at    timestamp(6) without time zone,
+                created_at      timestamp(6) without time zone not null default current_timestamp,
+                last_updated_at timestamp(6) without time zone not null default current_timestamp,
+                producer_id bigint not null,
+                foreign key (producer_id) references user_table (id)
+                    match simple on update no action on delete no action
+            );
+        </sql>
+    </changeSet>
+    <changeSet id="5" author="fortuunn5">
+        <sql>
+            create table track_genre
+            (
+                genre_id bigint not null,
+                track_id bigint not null,
+                primary key (genre_id, track_id),
+                foreign key (genre_id) references genre (id)
+                    match simple on update no action on delete no action,
+                foreign key (track_id) references track (id)
+                    match simple on update no action on delete no action
+            );
+        </sql>
+    </changeSet>
+</databaseChangeLog>
