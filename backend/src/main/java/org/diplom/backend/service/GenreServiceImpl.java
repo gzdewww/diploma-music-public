@@ -23,6 +23,7 @@ public class GenreServiceImpl implements GenreService {
 
     @Override
     public GenreVo createGenre(GenreVo newGenre) {
+        newGenre.setId(null);
         return genreMapper.toVo(genreRepository.save(genreMapper.toModel(newGenre)));
     }
 
