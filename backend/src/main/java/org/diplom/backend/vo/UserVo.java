@@ -18,6 +18,7 @@ public class UserVo {
     private String displayName;
     private String bio;
     private Boolean isVerified;
+    private Boolean isDeleted;
     private BigDecimal tokenBalance;
     private Date createdAt;
     private Date lastUpdatedAt;

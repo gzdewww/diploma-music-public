@@ -33,17 +33,20 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean default false")
     private Boolean isVerified;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private Boolean isDeleted;
+
+    @Column(nullable = false, columnDefinition = "numeric(38, 2) default 0.00")
     @DecimalMin(value = "0.00", message = "Balance cannot be negative")
     private BigDecimal tokenBalance;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "timestamp(6) without time zone default current_timestamp")
     private Date createdAt;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "timestamp(6) without time zone default current_timestamp")
     private Date lastUpdatedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
