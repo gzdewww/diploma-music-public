@@ -2,6 +2,7 @@ package org.diplom.backend.controller;
 
 import jakarta.persistence.EntityNotFoundException;
 import org.apache.commons.lang3.StringUtils;
+import org.diplom.backend.exception.IncorrectFormatException;
 import org.diplom.backend.exception.RequiredParameterNotFoundException;
 import org.diplom.backend.vo.ExceptionResponseVo;
 import org.hibernate.StaleObjectStateException;
@@ -14,8 +15,8 @@ import java.sql.SQLException;
 
 @RestControllerAdvice
 public class ControllerAdvice {
-    @ExceptionHandler(RequiredParameterNotFoundException.class)
-    public ResponseEntity<ExceptionResponseVo> requiredParameterNotFound(RequiredParameterNotFoundException e) {
+    @ExceptionHandler({RequiredParameterNotFoundException.class, IncorrectFormatException.class})
+    public ResponseEntity<ExceptionResponseVo> requiredParameterNotFound(Exception e) {
         return new ResponseEntity<>(new ExceptionResponseVo(e.getMessage()), HttpStatus.BAD_REQUEST);
     }
 
