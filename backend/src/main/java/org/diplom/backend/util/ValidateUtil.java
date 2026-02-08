@@ -23,4 +23,10 @@ public class ValidateUtil {
             throw new IncorrectFormatException("Invalid role name");
         }
     }
+
+    public static void validateUserDisplayName(String displayName) {
+        if (StringUtils.isBlank(displayName)) {
+            throw new RequiredParameterNotFoundException("Display name cannot be empty");
+        }
+    }
 }
