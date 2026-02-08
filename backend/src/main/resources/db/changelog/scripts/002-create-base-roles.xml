@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <changeSet id="1" author="fortuunn5">
+        <sql>
+            insert into role (id, name, description)
+            values (1, 'ROLE_ADMIN',
+                    'Полный контроль над системой. Может создавать, редактировать и удалять любой контент, ' ||
+                    'управлять пользователями (блокировка, назначение ролей), а также видеть всю служебную ' ||
+                    'информацию и логи.'),
+                   (2, 'ROLE_USER',
+                    'Стандартный участник. Может создавать и управлять только своим контентом (например, ' ||
+                    'посты, комментарии), редактировать свой профиль. Не имеет доступа к админ-панели и ' ||
+                    'данным других пользователей.');
+        </sql>
+    </changeSet>
+</databaseChangeLog>
