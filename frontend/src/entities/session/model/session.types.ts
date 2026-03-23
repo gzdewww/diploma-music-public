@@ -1,0 +1,15 @@
+﻿export type AppRole = 'ADMIN' | 'MODERATOR' | 'PRODUCER' | 'BUYER';
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  displayName: string;
+  role: AppRole;
+  isVerified: boolean;
+  tokenBalance: number;
+}
+
+export interface SessionState {
+  status: 'anonymous' | 'authenticated';
+  user: SessionUser | null;
+}
