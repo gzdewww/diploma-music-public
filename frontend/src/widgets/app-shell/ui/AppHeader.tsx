@@ -1,7 +1,7 @@
 ﻿import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { clearSession } from '@/entities/session/model/session.slice';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import { clearSession } from '@/entities/session/model/session.slice';
 import { Button } from '@/shared/ui/button/Button';
 
 export const AppHeader = () => {
@@ -9,17 +9,8 @@ export const AppHeader = () => {
   const user = useAppSelector(selectSessionUser);
 
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
-        borderBottom: '1px solid var(--color-border)',
-        background: 'rgba(255,255,255,0.92)',
-        backdropFilter: 'blur(6px)',
-      }}
-    >
-      <div className='page row row--between' style={{ paddingTop: '12px', paddingBottom: '12px' }}>
+    <header className='app-header'>
+      <div className='page row row--between app-header__inner'>
         <div className='row'>
           <Link to='/catalog'>Catalog</Link>
           <Link to='/cart'>Cart</Link>

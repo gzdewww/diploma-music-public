@@ -21,21 +21,11 @@ export const MiniPlayer = () => {
   }
 
   return (
-    <footer
-      style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        background: '#0f172a',
-        color: '#fff',
-        borderTop: '1px solid rgba(255,255,255,0.15)',
-      }}
-    >
-      <div className='page row row--between' style={{ paddingTop: '12px', paddingBottom: '12px' }}>
+    <footer className='mini-player'>
+      <div className='page row row--between mini-player__inner'>
         <div>
           <div>{state.currentTrack.title}</div>
-          <small style={{ opacity: 0.8 }}>{state.currentTrack.producerDisplayName}</small>
+          <small className='mini-player__artist'>{state.currentTrack.producerDisplayName}</small>
         </div>
 
         <div className='row'>
