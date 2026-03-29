@@ -11,6 +11,7 @@
   --color-text-primary: #f5f3ff;
   --color-text-secondary: #c4b5fd;
   --color-border: #3b2f5e;
+  --color-border-soft: #4b3a74;
   --color-success: #22c55e;
   --color-warning: #f59e0b;
   --color-error: #f43f5e;
@@ -19,6 +20,12 @@
   --color-header-bg: #14102aeb;
   --color-mini-player-bg: #100b22;
   --color-mini-player-border: #3b2f5e;
+  --color-tooltip-bg: #21173d;
+  --color-tooltip-text: #f5f3ff;
+  --color-nav-active: #ede9fe;
+  --color-player-rail: #2a2150;
+  --color-player-fill: #22d3ee;
+  --color-player-thumb: #f5f3ff;
 
   /* Backward compatibility aliases */
   --color-brand: var(--color-primary);
@@ -36,6 +43,13 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+
+  --control-size: 42px;
+  --icon-size: 18px;
+
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --easing-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --shadow-sm: 0 1px 2px #00000052;
   --shadow-md: 0 8px 20px #0000008f;

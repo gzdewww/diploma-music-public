@@ -1,0 +1,44 @@
+﻿{
+    "discoveredAt":  "2026-03-25T20:12:00.5699783Z",
+    "sources":  [
+                    "frontend/src/shared/config/env.ts",
+                    "backend/src/main/resources/application.properties",
+                    "mail-sender/src/main/resources/application.properties"
+                ],
+    "api":  {
+                "frontend_expected_base_url_default":  "http://localhost:8081",
+                "env_var":  "VITE_API_URL",
+                "sources":  [
+                                "frontend/src/shared/config/env.ts"
+                            ]
+            },
+    "backend":  {
+                    "server_port":  8081,
+                    "sources":  [
+                                    "backend/src/main/resources/application.properties"
+                                ]
+                },
+    "postgres":  {
+                     "env_var":  "DATABASE_URL",
+                     "default_jdbc_url":  "jdbc:postgresql://db.briket.site:5432/music_diplom",
+                     "host":  "db.briket.site",
+                     "port":  5432,
+                     "database":  "music_diplom",
+                     "sources":  [
+                                     "backend/src/main/resources/application.properties"
+                                 ]
+                 },
+    "object_storage":  {
+                           "env_var":  "STORAGE_ENDPOINT",
+                           "default_endpoint":  "minio.briket.site",
+                           "sources":  [
+                                           "backend/src/main/resources/application.properties"
+                                       ]
+                       },
+    "kafka":  {
+                  "env_var":  "KAFKA_BOOTSTRAP_SERVERS",
+                  "sources":  [
+                                  "mail-sender/src/main/resources/application.properties"
+                              ]
+              }
+}

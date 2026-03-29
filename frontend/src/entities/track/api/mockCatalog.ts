@@ -6,11 +6,18 @@
 
 const preview = 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8f5f13074.mp3?filename=ambient-piano-amp-strings-10711.mp3';
 
+const coverByTrackId: Record<string, string> = {
+  'trk-101': 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=900&q=80',
+  'trk-102': 'https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=900&q=80',
+  'trk-103': 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=900&q=80',
+};
+
 const mockTracks: TrackSummary[] = [
   {
     id: 'trk-101',
     title: 'Neon Alley Bounce',
     producerDisplayName: 'fortuunn5',
+    coverUrl: coverByTrackId['trk-101'],
     genres: ['Trap'],
     bpm: 142,
     key: 'F#m',
@@ -25,6 +32,7 @@ const mockTracks: TrackSummary[] = [
     id: 'trk-102',
     title: 'Velvet House Keys',
     producerDisplayName: 'nora.loop',
+    coverUrl: coverByTrackId['trk-102'],
     genres: ['House'],
     bpm: 124,
     key: 'Am',
@@ -39,6 +47,7 @@ const mockTracks: TrackSummary[] = [
     id: 'trk-103',
     title: 'Lo-Fi Rain Sketch',
     producerDisplayName: 'mellow.byte',
+    coverUrl: coverByTrackId['trk-103'],
     genres: ['Lo-Fi'],
     bpm: 86,
     key: 'Dm',

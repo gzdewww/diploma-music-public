@@ -1,8 +1,11 @@
-﻿import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+﻿import { useCallback } from 'react';
+import { FiShoppingBag, FiTrash, FiTrash2 } from 'react-icons/fi';
+import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart, removeCartItem } from '@/entities/cart/model/cart.slice';
 import { selectCartItems, selectCartTotal } from '@/entities/cart/model/cart.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { Button } from '@/shared/ui/button/Button';
+import { IconActionButton } from '@/shared/ui/button/IconActionButton';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 
 export const CartPage = () => {
@@ -10,6 +13,17 @@ export const CartPage = () => {
   const items = useAppSelector(selectCartItems);
   const total = useAppSelector(selectCartTotal);
   const user = useAppSelector(selectSessionUser);
+
+  const handleClearCart = useCallback(() => {
+    dispatch(clearCart());
+  }, [dispatch]);
+
+  const handleRemoveItem = useCallback(
+    (trackId: string, license: (typeof items)[number]['license']) => {
+      dispatch(removeCartItem({ trackId, license }));
+    },
+    [dispatch],
+  );
 
   return (
     <main className='page'>
@@ -25,7 +39,7 @@ export const CartPage = () => {
       {items.length > 0 ? (
         <section className='panel grid'>
           {items.map((item) => (
-            <div key={`${item.trackId}-${item.license}`} className='row row--between'>
+            <div key={`${item.trackId}-${item.license}`} className='row row--between cart-item'>
               <div>
                 <strong>{item.title}</strong>
                 <div className='page__subtitle'>
@@ -35,12 +49,12 @@ export const CartPage = () => {
 
               <div className='row'>
                 <span>{item.price} ток.</span>
-                <Button
+                <IconActionButton
                   variant='danger'
-                  onClick={() => dispatch(removeCartItem({ trackId: item.trackId, license: item.license }))}
-                >
-                  Удалить
-                </Button>
+                  icon={<FiTrash2 aria-hidden='true' />}
+                  label={`Удалить ${item.title} из корзины`}
+                  onClick={() => handleRemoveItem(item.trackId, item.license)}
+                />
               </div>
             </div>
           ))}
@@ -50,10 +64,15 @@ export const CartPage = () => {
           <div className='row row--between'>
             <strong>Итого: {total} ток.</strong>
             <div className='row'>
-              <Button variant='ghost' onClick={() => dispatch(clearCart())}>
+              <Button variant='ghost' startIcon={<FiTrash aria-hidden='true' />} onClick={handleClearCart}>
                 Очистить
               </Button>
-              <Button disabled={!user || user.tokenBalance < total}>Оформить (mock)</Button>
+              <Button
+                startIcon={<FiShoppingBag aria-hidden='true' />}
+                disabled={!user || user.tokenBalance < total}
+              >
+                Оформить (mock)
+              </Button>
             </div>
           </div>
 
