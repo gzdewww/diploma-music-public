@@ -5,14 +5,12 @@ export const MyTracksPage = () => {
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title'>Мои треки</h1>
-        <p className='page__subtitle'>
-          Contract proposal: endpoint `GET /producer/tracks` ещё не реализован в backend.
-        </p>
+        <p className='page__subtitle'>Управляйте публикацией, лицензиями и состоянием ваших релизов.</p>
       </header>
 
       <EmptyState
-        title='Список продюсера пока пуст'
-        description='Добавим после готовности backend endpoint для producer flow.'
+        title='Треки пока не добавлены'
+        description='Загрузите первый релиз и начните формировать свой каталог.'
       />
     </main>
   );

@@ -1,41 +1,106 @@
 ﻿:root,
 [data-theme='dark'] {
-  --font-family-base: 'Manrope', 'Segoe UI', sans-serif;
+  --font-ui: 'Manrope Variable', 'Manrope', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Unbounded Variable', 'Unbounded', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-base: var(--font-ui);
 
-  --color-primary: #7c3aed;
-  --color-primary-variant: #9333ea;
-  --color-accent: #22d3ee;
-  --color-bg: #0b0714;
-  --color-surface: #14102a;
-  --color-surface-soft: #1d1540;
-  --color-text-primary: #f5f3ff;
-  --color-text-secondary: #c4b5fd;
-  --color-border: #3b2f5e;
-  --color-border-soft: #4b3a74;
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-error: #f43f5e;
+  --text-hero-title: 700 clamp(40px, 5vw, 72px) / 0.98 var(--font-display);
+  --text-hero-title-letter: -0.03em;
 
-  --color-focus-ring: #22d3ee52;
-  --color-header-bg: #14102aeb;
-  --color-mini-player-bg: #100b22;
-  --color-mini-player-border: #3b2f5e;
-  --color-tooltip-bg: #21173d;
-  --color-tooltip-text: #f5f3ff;
-  --color-nav-active: #ede9fe;
-  --color-player-rail: #2a2150;
-  --color-player-fill: #22d3ee;
-  --color-player-thumb: #f5f3ff;
+  --text-page-title: 600 clamp(30px, 3.2vw, 48px) / 1.04 var(--font-display);
+  --text-page-title-letter: -0.025em;
+  --text-page-title-compact: 700 clamp(30px, 2.8vw, 34px) / 1.08 var(--font-ui);
+  --text-page-title-compact-letter: -0.015em;
 
-  /* Backward compatibility aliases */
+  --text-section-display: 500 clamp(22px, 2vw, 30px) / 1.1 var(--font-display);
+  --text-section-display-letter: -0.02em;
+
+  --text-h2: 700 28px / 1.15 var(--font-ui);
+  --text-h2-letter: -0.02em;
+  --text-h3: 700 22px / 1.18 var(--font-ui);
+  --text-h3-letter: -0.015em;
+  --text-h4: 700 18px / 1.22 var(--font-ui);
+  --text-h4-letter: -0.01em;
+  --text-h5: 600 16px / 1.25 var(--font-ui);
+  --text-h5-letter: -0.01em;
+
+  --text-body-l: 500 16px / 1.55 var(--font-ui);
+  --text-body-m: 400 15px / 1.55 var(--font-ui);
+  --text-body-s: 400 14px / 1.5 var(--font-ui);
+  --text-caption: 500 12px / 1.4 var(--font-ui);
+  --text-caption-letter: 0.01em;
+
+  --text-nav-item: 600 14px / 1.2 var(--font-ui);
+  --text-button-label: 700 14px / 1 var(--font-ui);
+  --text-input-text: 500 14px / 1.2 var(--font-ui);
+  --text-chip-label: 700 12px / 1 var(--font-ui);
+  --text-chip-label-letter: 0.02em;
+  --text-overline: 700 11px / 1 var(--font-ui);
+  --text-overline-letter: 0.08em;
+
+  --text-kpi-value: 500 clamp(28px, 3vw, 40px) / 1 var(--font-display);
+  --text-kpi-value-letter: -0.02em;
+
+  --text-price-anchor: 700 17px / 1.15 var(--font-ui);
+  --text-table-heading: 700 13px / 1.2 var(--font-ui);
+  --text-table-cell: 400 14px / 1.5 var(--font-ui);
+
+  /* Black Velvet Signal semantic tokens */
+  --background: #090909;
+  --surface: #121214;
+  --card: #1a1b1f;
+  --primary-accent: #c7a36a;
+  --soft-accent: #e7d2ae;
+  --primary-text: #f5f1ea;
+  --secondary-text: #9a9186;
+  --border: #2a2c31;
+  --success: #40d6a3;
+  --danger: #cc2f26;
+
+  /* Backward-compatible project tokens */
+  --color-primary: var(--primary-accent);
+  --color-primary-variant: var(--soft-accent);
+  --color-accent: var(--primary-accent);
+  --color-bg: var(--background);
+  --color-bg-alt: #0c0d0e;
+  --color-surface: var(--surface);
+  --color-surface-soft: #151715;
+  --color-surface-elevated: var(--card);
+  --color-text-primary: var(--primary-text);
+  --color-text-secondary: var(--secondary-text);
+  --color-border: var(--border);
+  --color-border-soft: #35383d;
+  --color-success: var(--success);
+  --color-success-soft: #143329;
+  --color-warning: #b18a56;
+  --color-warning-soft: #2a241b;
+  --color-error: var(--danger);
+  --color-error-soft: #3d1b19;
+  --color-info: #7f8a92;
+  --color-info-soft: #1a2227;
+
+  --color-overlay: #050505cc;
+  --color-focus-ring: #c7a36a59;
+  --color-header-bg: #121214de;
+  --color-mini-player-bg: #1a1b1f;
+  --color-mini-player-border: #2a2c31;
+  --color-tooltip-bg: #141416;
+  --color-tooltip-text: var(--primary-text);
+  --color-nav-active: var(--primary-text);
+  --color-player-rail: #2a2c31;
+  --color-player-fill: var(--primary-accent);
+  --color-player-thumb: var(--soft-accent);
+
   --color-brand: var(--color-primary);
   --color-brand-strong: var(--color-primary-variant);
-  --color-brand-soft: #281a4e;
-  --color-danger: var(--color-error);
+  --color-brand-soft: #2b261d;
+  --color-danger: var(--danger);
 
+  --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
+  --radius-xl: 24px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -43,14 +108,40 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 40px;
 
   --control-size: 42px;
   --icon-size: 18px;
 
-  --motion-fast: 160ms;
-  --motion-base: 240ms;
-  --easing-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 180ms;
+  --motion-base: 320ms;
+  --easing-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --shadow-sm: 0 1px 2px #00000052;
-  --shadow-md: 0 8px 20px #0000008f;
+  --shadow-sm: 0 8px 18px -12px #000000bf;
+  --shadow-md: 0 18px 34px -20px #000000d9, 0 28px 42px -34px #000000bf;
+  --shadow-lg: 0 28px 50px -24px #000000e3, 0 42px 62px -44px #000000c4;
+
+  --glass-bg: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--color-surface-elevated) 82%, transparent);
+  --glass-border: color-mix(in srgb, var(--color-border-soft) 78%, white 4%);
+  --glass-highlight: color-mix(in srgb, var(--primary-accent) 28%, transparent);
+  --glass-shadow: 0 20px 38px -18px #050505d4, 0 36px 46px -36px #050505b8;
+  --glass-blur: 12px;
+
+  --hover-lift: -2px;
+  --hover-scale: 1.006;
+  --motion-slow: 560ms;
+  --interactive-border-start: var(--primary-accent);
+  --interactive-border-end: var(--soft-accent);
+  --interactive-border-soft: color-mix(in srgb, var(--interactive-border-start) 38%, var(--glass-border));
+
+  --shadow-float: 0 18px 24px -16px #050505d1, 0 32px 38px -34px #050505ab;
+  --shadow-float-soft: 0 14px 18px -14px #080808c2, 0 24px 28px -26px #0808089c;
+  --shadow-float-primary: 0 16px 26px -16px color-mix(in srgb, var(--primary-accent) 48%, transparent), 0 34px 42px -34px #080808cc;
+
+  --z-header: 40;
+  --z-sidebar: 38;
+  --z-backdrop: 70;
+  --z-overlay: 80;
+  --z-mini-player: 50;
 }

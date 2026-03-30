@@ -1,18 +1,29 @@
 ﻿import {
-  type CSSProperties,
   type PropsWithChildren,
+  useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 interface TooltipProps extends PropsWithChildren {
   content: string;
   delayMs?: number;
   disabled?: boolean;
 }
+
+type TooltipPlacement = 'top' | 'bottom';
+
+interface TooltipPosition {
+  top: number;
+  left: number;
+  placement: TooltipPlacement;
+}
+
+const TOOLTIP_OFFSET = 8;
+const VIEWPORT_MARGIN = 12;
 
 export const Tooltip = ({
   content,
@@ -22,7 +33,55 @@ export const Tooltip = ({
 }: TooltipProps) => {
   const tooltipId = useId();
   const timeoutRef = useRef<number | null>(null);
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const bubbleRef = useRef<HTMLSpanElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, placement: 'top' });
+
+  const closeTooltip = useCallback(() => {
+    if (timeoutRef.current) {
+      window.clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+
+    setIsOpen(false);
+  }, []);
+
+  const updatePosition = useCallback(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) {
+      return;
+    }
+
+    const anchorRect = anchor.getBoundingClientRect();
+    const next: TooltipPosition = {
+      left: anchorRect.left + anchorRect.width / 2,
+      top: anchorRect.top - TOOLTIP_OFFSET,
+      placement: 'top',
+    };
+
+    const bubble = bubbleRef.current;
+    if (bubble) {
+      const bubbleRect = bubble.getBoundingClientRect();
+      const halfWidth = bubbleRect.width / 2;
+      const minLeft = VIEWPORT_MARGIN + halfWidth;
+      const maxLeft = window.innerWidth - VIEWPORT_MARGIN - halfWidth;
+
+      if (minLeft <= maxLeft) {
+        next.left = Math.min(maxLeft, Math.max(minLeft, next.left));
+      } else {
+        next.left = window.innerWidth / 2;
+      }
+
+      const needsBottomPlacement = anchorRect.top - bubbleRect.height - TOOLTIP_OFFSET < VIEWPORT_MARGIN;
+      if (needsBottomPlacement) {
+        next.top = anchorRect.bottom + TOOLTIP_OFFSET;
+        next.placement = 'bottom';
+      }
+    }
+
+    setPosition(next);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -32,7 +91,24 @@ export const Tooltip = ({
     };
   }, []);
 
-  const openWithDelay = () => {
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    updatePosition();
+
+    const onViewportChange = () => updatePosition();
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
+
+    return () => {
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
+    };
+  }, [isOpen, updatePosition]);
+
+  const openWithDelay = useCallback(() => {
     if (disabled) {
       return;
     }
@@ -44,23 +120,14 @@ export const Tooltip = ({
     timeoutRef.current = window.setTimeout(() => {
       setIsOpen(true);
     }, delayMs);
-  };
+  }, [delayMs, disabled]);
 
-  const closeTooltip = () => {
-    if (timeoutRef.current) {
-      window.clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-
-    setIsOpen(false);
-  };
-
-  const style = useMemo(() => ({ '--tooltip-delay': `${delayMs}ms` }) as CSSProperties, [delayMs]);
+  const portalReady = typeof document !== 'undefined';
 
   return (
     <span
+      ref={anchorRef}
       className='tooltip'
-      style={style}
       onMouseEnter={openWithDelay}
       onMouseLeave={closeTooltip}
       onFocus={openWithDelay}
@@ -71,14 +138,21 @@ export const Tooltip = ({
       aria-describedby={isOpen ? tooltipId : undefined}
     >
       {children}
-      <span
-        id={tooltipId}
-        role='tooltip'
-        className='tooltip__bubble'
-        data-open={isOpen ? 'true' : 'false'}
-      >
-        {content}
-      </span>
+      {isOpen && portalReady
+        ? createPortal(
+            <span
+              ref={bubbleRef}
+              id={tooltipId}
+              role='tooltip'
+              className='tooltip__bubble'
+              data-placement={position.placement}
+              style={{ top: position.top, left: position.left }}
+            >
+              {content}
+            </span>,
+            document.body,
+          )
+        : null}
     </span>
   );
 };

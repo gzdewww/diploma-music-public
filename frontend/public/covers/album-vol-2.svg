@@ -1,0 +1,12 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900" fill="none">
+  <defs>
+    <linearGradient id="v2" x1="0" y1="0" x2="900" y2="900" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5B21B6"/>
+      <stop offset="1" stop-color="#0891B2"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="900" rx="64" fill="#0C0919"/>
+  <path d="M0 220C170 90 330 190 470 310C610 430 760 560 900 470V900H0V220Z" fill="url(#v2)" fill-opacity="0.34"/>
+  <text x="120" y="430" fill="#F5F3FF" font-size="82" font-family="Manrope, Segoe UI, sans-serif" font-weight="700">VOL II</text>
+  <text x="120" y="498" fill="#C4B5FD" font-size="30" font-family="Manrope, Segoe UI, sans-serif">Playlist Split Album</text>
+</svg>

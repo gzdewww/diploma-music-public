@@ -6,7 +6,7 @@ export const LoginPage = () => {
       <header className='page__header'>
         <h1 className='page__title'>Вход в платформу</h1>
         <p className='page__subtitle'>
-          Для MVP auth работает в режиме стенда. Контракт backend авторизации помечен как pending.
+          После входа система направит вас в нужный рабочий раздел в зависимости от роли аккаунта.
         </p>
       </header>
 
@@ -14,3 +14,4 @@ export const LoginPage = () => {
     </main>
   );
 };
+

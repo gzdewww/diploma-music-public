@@ -1,13 +1,15 @@
-﻿import { useCallback, useEffect } from 'react';
+﻿import { useCallback, useEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { audioEngine } from '@/entities/player/lib/audioEngine';
 import {
+  cycleRepeatMode,
   setCurrentTrack,
   setDurationSec,
   setProgressSec,
   setQueue,
   setStatus,
   setVolume,
+  toggleShuffle,
 } from '@/entities/player/model/player.slice';
 import {
   selectPlayerCurrentTrack,
@@ -17,6 +19,29 @@ import {
 } from '@/entities/player/model/player.selectors';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+const getTrackIndex = (queue: TrackSummary[], trackId?: string) => {
+  if (!trackId) {
+    return -1;
+  }
+
+  return queue.findIndex((item) => item.id === trackId);
+};
+
+const pickRandomIndex = (length: number, excludeIndex: number) => {
+  if (length <= 1) {
+    return 0;
+  }
+
+  let index = Math.floor(Math.random() * length);
+  if (index === excludeIndex) {
+    index = (index + 1) % length;
+  }
+
+  return index;
+};
+
 export const usePlayerController = () => {
   const dispatch = useAppDispatch();
   const state = useAppSelector(selectPlayerState);
@@ -24,18 +49,97 @@ export const usePlayerController = () => {
   const queue = useAppSelector(selectPlayerQueue);
   const status = useAppSelector(selectPlayerStatus);
 
+  const progressRafRef = useRef<number | null>(null);
+  const progressLastCommitRef = useRef(0);
+
+  const stopProgressLoop = useCallback(() => {
+    if (progressRafRef.current !== null) {
+      window.cancelAnimationFrame(progressRafRef.current);
+      progressRafRef.current = null;
+    }
+  }, []);
+
+  const syncProgress = useCallback(
+    (force = false) => {
+      const currentTime = audioEngine.element.currentTime || 0;
+
+      if (force || Math.abs(currentTime - progressLastCommitRef.current) >= 0.028) {
+        progressLastCommitRef.current = currentTime;
+        dispatch(setProgressSec(currentTime));
+      }
+    },
+    [dispatch],
+  );
+
+  const startProgressLoop = useCallback(() => {
+    stopProgressLoop();
+
+    const tick = () => {
+      syncProgress();
+
+      if (audioEngine.element.paused) {
+        progressRafRef.current = null;
+        return;
+      }
+
+      progressRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    progressRafRef.current = window.requestAnimationFrame(tick);
+  }, [stopProgressLoop, syncProgress]);
+
+  const resolveNextTrack = useCallback(
+    (source: 'ended' | 'manual-next'): TrackSummary | undefined => {
+      if (queue.length === 0) {
+        return undefined;
+      }
+
+      const currentIndex = getTrackIndex(queue, currentTrack?.id);
+
+      if (source === 'ended' && state.repeatMode === 'one' && currentTrack) {
+        return currentTrack;
+      }
+
+      if (state.isShuffleEnabled && queue.length > 1) {
+        const randomIndex = pickRandomIndex(queue.length, currentIndex);
+        return queue[randomIndex];
+      }
+
+      const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+      const nextIndex = baseIndex + 1;
+
+      if (nextIndex < queue.length) {
+        return queue[nextIndex];
+      }
+
+      if (state.repeatMode === 'all') {
+        return queue[0];
+      }
+
+      return undefined;
+    },
+    [currentTrack, queue, state.isShuffleEnabled, state.repeatMode],
+  );
+
   const playTrack = useCallback(
     async (track: TrackSummary, nextQueue?: TrackSummary[]) => {
-      if (nextQueue) {
+      if (nextQueue && nextQueue.length > 0) {
         dispatch(setQueue(nextQueue));
+      } else if (queue.length === 0) {
+        dispatch(setQueue([track]));
       }
 
       dispatch(setCurrentTrack(track));
       await audioEngine.load(track.previewUrl);
+
+      const duration = Number.isFinite(audioEngine.element.duration) ? audioEngine.element.duration : 0;
+      dispatch(setDurationSec(duration));
+
       await audioEngine.play();
       dispatch(setStatus('playing'));
+      startProgressLoop();
     },
-    [dispatch],
+    [dispatch, queue.length, startProgressLoop],
   );
 
   useEffect(() => {
@@ -45,35 +149,77 @@ export const usePlayerController = () => {
   useEffect(() => {
     const audio = audioEngine.element;
 
-    const onTimeUpdate = () => {
-      dispatch(setProgressSec(audio.currentTime || 0));
-    };
+    const onTimeUpdate = () => syncProgress();
 
-    const onLoaded = () => {
+    const onLoadedMetadata = () => {
       dispatch(setDurationSec(audio.duration || 0));
     };
 
-    const onEnded = () => {
-      const currentIndex = queue.findIndex((item) => item.id === currentTrack?.id);
-      const nextTrack = currentIndex >= 0 ? queue[currentIndex + 1] : undefined;
+    const onPlay = () => {
+      dispatch(setStatus('playing'));
+      startProgressLoop();
+    };
 
-      if (nextTrack) {
-        void playTrack(nextTrack, queue);
-      } else {
+    const onPause = () => {
+      stopProgressLoop();
+      syncProgress(true);
+
+      if (!audio.ended) {
         dispatch(setStatus('paused'));
       }
     };
 
+    const onSeeked = () => {
+      syncProgress(true);
+    };
+
+    const onEnded = () => {
+      stopProgressLoop();
+
+      const nextTrack = resolveNextTrack('ended');
+      if (!nextTrack) {
+        dispatch(setStatus('paused'));
+        syncProgress(true);
+        return;
+      }
+
+      if (currentTrack && nextTrack.id === currentTrack.id) {
+        audioEngine.seek(0);
+        void audioEngine.play();
+        dispatch(setStatus('playing'));
+        startProgressLoop();
+        return;
+      }
+
+      void playTrack(nextTrack, queue);
+    };
+
     audio.addEventListener('timeupdate', onTimeUpdate);
-    audio.addEventListener('loadedmetadata', onLoaded);
+    audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('seeked', onSeeked);
     audio.addEventListener('ended', onEnded);
 
     return () => {
+      stopProgressLoop();
       audio.removeEventListener('timeupdate', onTimeUpdate);
-      audio.removeEventListener('loadedmetadata', onLoaded);
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('seeked', onSeeked);
       audio.removeEventListener('ended', onEnded);
     };
-  }, [currentTrack?.id, dispatch, playTrack, queue]);
+  }, [
+    currentTrack,
+    dispatch,
+    playTrack,
+    queue,
+    resolveNextTrack,
+    startProgressLoop,
+    stopProgressLoop,
+    syncProgress,
+  ]);
 
   const togglePlayback = useCallback(async () => {
     if (!currentTrack) {
@@ -83,46 +229,93 @@ export const usePlayerController = () => {
     if (status === 'playing') {
       audioEngine.pause();
       dispatch(setStatus('paused'));
+      stopProgressLoop();
       return;
     }
 
     await audioEngine.play();
     dispatch(setStatus('playing'));
-  }, [currentTrack, dispatch, status]);
+    startProgressLoop();
+  }, [currentTrack, dispatch, startProgressLoop, status, stopProgressLoop]);
 
   const seekTo = useCallback(
     (seconds: number) => {
-      audioEngine.seek(seconds);
-      dispatch(setProgressSec(seconds));
+      const duration = Number.isFinite(audioEngine.element.duration) ? audioEngine.element.duration : state.durationSec;
+      const bounded = clamp(seconds, 0, Math.max(0, duration || 0));
+      audioEngine.seek(bounded);
+      dispatch(setProgressSec(bounded));
+      progressLastCommitRef.current = bounded;
     },
-    [dispatch],
+    [dispatch, state.durationSec],
   );
 
   const setVolumeLevel = useCallback(
     (volume: number) => {
-      dispatch(setVolume(volume));
-      audioEngine.setVolume(volume);
+      const bounded = clamp(volume, 0, 1);
+      dispatch(setVolume(bounded));
+      audioEngine.setVolume(bounded);
     },
     [dispatch],
   );
 
   const playNext = useCallback(async () => {
-    const currentIndex = queue.findIndex((item) => item.id === currentTrack?.id);
-    const nextTrack = currentIndex >= 0 ? queue[currentIndex + 1] : queue[0];
-
+    const nextTrack = resolveNextTrack('manual-next');
     if (nextTrack) {
       await playTrack(nextTrack, queue);
     }
-  }, [currentTrack?.id, playTrack, queue]);
+  }, [playTrack, queue, resolveNextTrack]);
 
   const playPrevious = useCallback(async () => {
-    const currentIndex = queue.findIndex((item) => item.id === currentTrack?.id);
-    const previousTrack = currentIndex > 0 ? queue[currentIndex - 1] : undefined;
-
-    if (previousTrack) {
-      await playTrack(previousTrack, queue);
+    const audio = audioEngine.element;
+    if ((audio.currentTime || 0) > 3) {
+      seekTo(0);
+      return;
     }
-  }, [currentTrack?.id, playTrack, queue]);
+
+    if (queue.length === 0) {
+      return;
+    }
+
+    const currentIndex = getTrackIndex(queue, currentTrack?.id);
+
+    if (state.isShuffleEnabled && queue.length > 1) {
+      const randomIndex = pickRandomIndex(queue.length, currentIndex);
+      const randomTrack = queue[randomIndex];
+      if (randomTrack) {
+        await playTrack(randomTrack, queue);
+      }
+      return;
+    }
+
+    if (currentIndex > 0) {
+      await playTrack(queue[currentIndex - 1], queue);
+      return;
+    }
+
+    if (state.repeatMode === 'all') {
+      await playTrack(queue[queue.length - 1], queue);
+    }
+  }, [currentTrack?.id, playTrack, queue, seekTo, state.isShuffleEnabled, state.repeatMode]);
+
+  const toggleShuffleMode = useCallback(() => {
+    dispatch(toggleShuffle());
+  }, [dispatch]);
+
+  const cycleRepeat = useCallback(() => {
+    dispatch(cycleRepeatMode());
+  }, [dispatch]);
+
+  const playQueueTrack = useCallback(
+    async (index: number) => {
+      const track = queue[index];
+      if (!track) {
+        return;
+      }
+
+      await playTrack(track, queue);
+    },
+    [playTrack, queue],
+  );
 
   return {
     state,
@@ -132,5 +325,8 @@ export const usePlayerController = () => {
     setVolumeLevel,
     playNext,
     playPrevious,
+    toggleShuffleMode,
+    cycleRepeat,
+    playQueueTrack,
   };
 };

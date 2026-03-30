@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch } from '@/app/providers/store/hooks';
+import { getRoleDestination } from '@/app/providers/router/roleDestinations';
 import { setSession } from '@/entities/session/model/session.slice';
 import type { AppRole } from '@/entities/session/model/session.types';
 import { Button } from '@/shared/ui/button/Button';
@@ -54,7 +55,8 @@ export const SignInForm = () => {
       }),
     );
 
-    const targetPath = (location.state as LocationState | null)?.from ?? '/catalog';
+    const fallback = getRoleDestination(values.role);
+    const targetPath = (location.state as LocationState | null)?.from ?? fallback;
     navigate(targetPath, { replace: true });
   };
 
@@ -75,13 +77,13 @@ export const SignInForm = () => {
       />
 
       <Select
-        label='Роль для стенда'
+        label='Роль аккаунта'
         options={roleOptions}
         error={formState.errors.role?.message}
         {...register('role')}
       />
 
-      <Button type='submit'>Войти в стенд</Button>
+      <Button type='submit'>Войти в платформу</Button>
     </form>
   );
 };

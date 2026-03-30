@@ -9,10 +9,8 @@ export const ModerationPage = () => {
   return (
     <main className='page'>
       <header className='page__header'>
-        <h1 className='page__title'>Модерация</h1>
-        <p className='page__subtitle'>
-          P0: admin/moderator контур и список пользователей. P1: жалобы/тикеты после появления endpoint.
-        </p>
+        <h1 className='page__title page__title--dense'>Модерация</h1>
+        <p className='page__subtitle'>Управление пользователями, ролями и качеством контента платформы.</p>
       </header>
 
       {usersQuery.isLoading ? <LoadingState /> : null}
@@ -39,3 +37,4 @@ export const ModerationPage = () => {
     </main>
   );
 };
+

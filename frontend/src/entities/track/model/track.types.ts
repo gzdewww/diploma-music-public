@@ -10,6 +10,7 @@ export interface TrackSummary {
   id: string;
   title: string;
   producerDisplayName: string;
+  album?: string;
   coverUrl?: string;
   genres: string[];
   bpm: number;
@@ -49,4 +50,5 @@ export interface TrackUploadPayload {
   previewFile: File;
   stemsArchive?: File;
 }
+
 

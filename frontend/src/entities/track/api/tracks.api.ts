@@ -1,7 +1,7 @@
 ﻿import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
 import { env } from '@/shared/config/env';
-import { getMockCatalog, getMockTrackById } from '@/entities/track/api/mockCatalog';
+import { getLocalCatalog, getLocalTrackById } from '@/entities/track/api/localCatalog';
 import type {
   CatalogTracksParams,
   CatalogTracksResponse,
@@ -17,9 +17,9 @@ export const tracksApi = baseApi.injectEndpoints({
       async queryFn(arg, _api, _extraOptions, baseQuery) {
         const params = arg ?? {};
 
-        if (env.useMocks) {
+        if (env.useLocalData) {
           await wait(250);
-          return { data: getMockCatalog(params) };
+          return { data: getLocalCatalog(params) };
         }
 
         const result = await baseQuery({ url: '/tracks/catalog', params });
@@ -34,9 +34,9 @@ export const tracksApi = baseApi.injectEndpoints({
 
     getTrackById: builder.query<TrackSummary, string>({
       async queryFn(trackId, _api, _extraOptions, baseQuery) {
-        if (env.useMocks) {
+        if (env.useLocalData) {
           await wait(150);
-          const track = getMockTrackById(trackId);
+          const track = getLocalTrackById(trackId);
 
           if (!track) {
             return {
@@ -62,9 +62,9 @@ export const tracksApi = baseApi.injectEndpoints({
 
     createTrack: builder.mutation<{ id: string }, TrackUploadPayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
-        if (env.useMocks) {
+        if (env.useLocalData) {
           await wait(400);
-          return { data: { id: `mock-${Date.now()}` } };
+          return { data: { id: `trk-upload-${Date.now()}` } };
         }
 
         const formData = new FormData();
@@ -104,3 +104,4 @@ export const {
   useGetTrackByIdQuery,
   useCreateTrackMutation,
 } = tracksApi;
+

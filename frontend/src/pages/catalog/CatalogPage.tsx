@@ -1,9 +1,13 @@
-﻿import { type ReactNode, useCallback, useMemo, useState } from 'react';
-import { FiColumns, FiGrid, FiList } from 'react-icons/fi';
+﻿import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { FiColumns, FiFilter, FiGrid, FiList, FiRefreshCw } from 'react-icons/fi';
+import { useSearchParams } from 'react-router-dom';
 import { useGetGenresQuery } from '@/entities/genre/api/genres.api';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
-import type { CatalogTracksParams } from '@/entities/track/model/track.types';
-import { CatalogFilters } from '@/features/catalog/filter/ui/CatalogFilters';
+import type { CatalogSort, CatalogTracksParams, TrackSummary } from '@/entities/track/model/track.types';
+import { TrackQuickViewModal } from '@/features/catalog/quick-view/ui/TrackQuickViewModal';
+import { Drawer } from '@/shared/ui/drawer/Drawer';
+import { Input } from '@/shared/ui/input/Input';
+import { Select } from '@/shared/ui/select/Select';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button/Button';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
@@ -13,9 +17,18 @@ import { TrackList, type TrackViewMode } from '@/widgets/track-list/ui/TrackList
 
 const CATALOG_VIEW_MODE_STORAGE_KEY = 'catalog:view-mode';
 
-const isTrackViewMode = (value: string | null): value is TrackViewMode => {
-  return value === 'cards' || value === 'list' || value === 'table';
+type LocalCatalogFilters = {
+  q: string;
+  genre: string;
+  sort: CatalogSort;
+  bpmMin: string;
+  bpmMax: string;
+  key: string;
+  priceMax: string;
 };
+
+const isTrackViewMode = (value: string | null): value is TrackViewMode =>
+  value === 'cards' || value === 'list' || value === 'table';
 
 const getInitialViewMode = (): TrackViewMode => {
   if (typeof window === 'undefined') {
@@ -32,18 +45,73 @@ const viewModeOptions: Array<{ value: TrackViewMode; label: string; icon: ReactN
   { value: 'table', label: 'Таблица', icon: <FiColumns aria-hidden='true' /> },
 ];
 
-export const CatalogPage = () => {
-  const [filters, setFilters] = useState<CatalogTracksParams>({
-    page: 1,
-    pageSize: 12,
-    sort: 'newest',
-  });
-  const [viewMode, setViewMode] = useState<TrackViewMode>(getInitialViewMode);
+const parseInitialFilters = (params: URLSearchParams): LocalCatalogFilters => {
+  const sortParam = params.get('sort');
+  const sort: CatalogSort =
+    sortParam === 'popular' || sortParam === 'price_asc' || sortParam === 'price_desc' || sortParam === 'newest'
+      ? sortParam
+      : 'newest';
 
-  const catalogQuery = useGetCatalogTracksQuery(filters);
+  return {
+    q: params.get('q') ?? '',
+    genre: params.get('genre') ?? '',
+    sort,
+    bpmMin: '',
+    bpmMax: '',
+    key: '',
+    priceMax: '',
+  };
+};
+
+const matchTrack = (track: TrackSummary, filters: LocalCatalogFilters) => {
+  const bpmMin = Number(filters.bpmMin);
+  const bpmMax = Number(filters.bpmMax);
+  const priceMax = Number(filters.priceMax);
+
+  if (Number.isFinite(bpmMin) && filters.bpmMin !== '' && track.bpm < bpmMin) {
+    return false;
+  }
+
+  if (Number.isFinite(bpmMax) && filters.bpmMax !== '' && track.bpm > bpmMax) {
+    return false;
+  }
+
+  if (Number.isFinite(priceMax) && filters.priceMax !== '' && track.prices.basic > priceMax) {
+    return false;
+  }
+
+  if (filters.key.trim() && !track.key.toLowerCase().includes(filters.key.trim().toLowerCase())) {
+    return false;
+  }
+
+  return true;
+};
+
+export const CatalogPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<TrackViewMode>(getInitialViewMode);
+  const [quickViewTrack, setQuickViewTrack] = useState<TrackSummary | null>(null);
+  const [filters, setFilters] = useState<LocalCatalogFilters>(parseInitialFilters(searchParams));
+  const [draftFilters, setDraftFilters] = useState<LocalCatalogFilters>(parseInitialFilters(searchParams));
+
+  const apiFilters: CatalogTracksParams = {
+    page: 1,
+    pageSize: 100,
+    q: filters.q || undefined,
+    genre: filters.genre || undefined,
+    sort: filters.sort,
+  };
+
+  const catalogQuery = useGetCatalogTracksQuery(apiFilters);
   const genresQuery = useGetGenresQuery();
 
-  const genreNames = useMemo(() => {
+  const tracks = useMemo(() => {
+    const source = catalogQuery.data?.items ?? [];
+    return source.filter((track) => matchTrack(track, filters));
+  }, [catalogQuery.data?.items, filters]);
+
+  const genreOptions = useMemo(() => {
     if (genresQuery.data && genresQuery.data.length > 0) {
       return genresQuery.data.map((genre) => genre.name);
     }
@@ -51,6 +119,30 @@ export const CatalogPage = () => {
     const firstPageGenres = catalogQuery.data?.items.flatMap((track) => track.genres) ?? [];
     return Array.from(new Set(firstPageGenres));
   }, [catalogQuery.data?.items, genresQuery.data]);
+
+  const activeFilterTags = useMemo(() => {
+    const tags: string[] = [];
+
+    if (filters.q) tags.push(`Поиск: ${filters.q}`);
+    if (filters.genre) tags.push(`Жанр: ${filters.genre}`);
+    if (filters.bpmMin) tags.push(`BPM от ${filters.bpmMin}`);
+    if (filters.bpmMax) tags.push(`BPM до ${filters.bpmMax}`);
+    if (filters.key) tags.push(`Key: ${filters.key}`);
+    if (filters.priceMax) tags.push(`Цена до ${filters.priceMax}`);
+    if (filters.sort !== 'newest') tags.push(`Сортировка: ${filters.sort}`);
+
+    return tags;
+  }, [filters]);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+
+    if (filters.q) next.set('q', filters.q);
+    if (filters.genre) next.set('genre', filters.genre);
+    if (filters.sort !== 'newest') next.set('sort', filters.sort);
+
+    setSearchParams(next, { replace: true });
+  }, [filters.genre, filters.q, filters.sort, setSearchParams]);
 
   const handleViewModeChange = useCallback((mode: TrackViewMode) => {
     setViewMode(mode);
@@ -60,21 +152,65 @@ export const CatalogPage = () => {
     }
   }, []);
 
+  const handleApplyFilters = () => {
+    setFilters(draftFilters);
+    setIsFiltersOpen(false);
+  };
+
+  const resetFilters = () => {
+    const next: LocalCatalogFilters = {
+      q: '',
+      genre: '',
+      sort: 'newest',
+      bpmMin: '',
+      bpmMax: '',
+      key: '',
+      priceMax: '',
+    };
+
+    setFilters(next);
+    setDraftFilters(next);
+  };
+
   return (
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title'>Каталог треков</h1>
-        <p className='page__subtitle'>
-          P0: поиск, фильтры, базовая сортировка и прослушивание превью.
-        </p>
+        <p className='page__subtitle'>Гибкий просмотр с фильтрами, режимами отображения и быстрым просмотром треков.</p>
       </header>
 
-      <section className='catalog-toolbar'>
-        <div className='catalog-toolbar__copy'>
-          <strong>Вид каталога</strong>
-          <span className='page__subtitle'>
-            Выбирайте формат под задачу: быстрый обзор, лента или сравнение в таблице.
-          </span>
+      <section className='catalog-toolbar panel'>
+        <div className='catalog-toolbar__controls'>
+          <Input
+            label='Поиск'
+            placeholder='Название, продюсер, тег...'
+            value={draftFilters.q}
+            onChange={(event) => setDraftFilters((prev) => ({ ...prev, q: event.target.value }))}
+          />
+
+          <Select
+            label='Сортировка'
+            value={draftFilters.sort}
+            options={[
+              { label: 'Сначала новые', value: 'newest' },
+              { label: 'Популярные', value: 'popular' },
+              { label: 'Цена ↑', value: 'price_asc' },
+              { label: 'Цена ↓', value: 'price_desc' },
+            ]}
+            onChange={(event) =>
+              setDraftFilters((prev) => ({ ...prev, sort: event.target.value as CatalogSort }))
+            }
+          />
+
+          <Button type='button' variant='ghost' startIcon={<FiFilter aria-hidden='true' />} onClick={() => setIsFiltersOpen(true)}>
+            Фильтры
+          </Button>
+
+          <Button type='button' variant='ghost' startIcon={<FiRefreshCw aria-hidden='true' />} onClick={resetFilters}>
+            Сбросить
+          </Button>
+
+          <Button type='button' onClick={handleApplyFilters}>Применить</Button>
         </div>
 
         <div className='catalog-view-switch' role='group' aria-label='Режим отображения каталога'>
@@ -97,7 +233,16 @@ export const CatalogPage = () => {
         </div>
       </section>
 
-      <CatalogFilters value={filters} onChange={setFilters} genres={genreNames} />
+      {activeFilterTags.length > 0 ? (
+        <section className='active-filters panel'>
+          <div className='active-filters__list'>
+            {activeFilterTags.map((tag) => (
+              <span key={tag} className='track-meta-pill'>{tag}</span>
+            ))}
+          </div>
+          <span className='page__subtitle'>Найдено: {tracks.length}</span>
+        </section>
+      ) : null}
 
       {catalogQuery.isLoading ? <LoadingState /> : null}
 
@@ -110,16 +255,64 @@ export const CatalogPage = () => {
         />
       ) : null}
 
-      {!catalogQuery.isLoading && !catalogQuery.isError && catalogQuery.data?.items.length === 0 ? (
+      {!catalogQuery.isLoading && !catalogQuery.isError && tracks.length === 0 ? (
         <EmptyState
           title='Ничего не найдено'
-          description='Попробуйте изменить запрос или фильтры.'
+          description='Попробуйте изменить запрос, сортировку или расширенные фильтры.'
         />
       ) : null}
 
-      {catalogQuery.data?.items.length ? (
-        <TrackList tracks={catalogQuery.data.items} viewMode={viewMode} />
+      {tracks.length ? (
+        <TrackList tracks={tracks} viewMode={viewMode} onOpenQuickView={(track) => setQuickViewTrack(track)} />
       ) : null}
+
+      <Drawer isOpen={isFiltersOpen} onClose={() => setIsFiltersOpen(false)} title='Расширенные фильтры'>
+        <div className='grid'>
+          <Select
+            label='Жанр'
+            value={draftFilters.genre}
+            options={[{ label: 'Все жанры', value: '' }, ...genreOptions.map((genre) => ({ label: genre, value: genre }))]}
+            onChange={(event) => setDraftFilters((prev) => ({ ...prev, genre: event.target.value }))}
+          />
+
+          <div className='catalog-drawer-grid'>
+            <Input
+              label='BPM от'
+              type='number'
+              value={draftFilters.bpmMin}
+              onChange={(event) => setDraftFilters((prev) => ({ ...prev, bpmMin: event.target.value }))}
+            />
+            <Input
+              label='BPM до'
+              type='number'
+              value={draftFilters.bpmMax}
+              onChange={(event) => setDraftFilters((prev) => ({ ...prev, bpmMax: event.target.value }))}
+            />
+          </div>
+
+          <Input
+            label='Тональность (Key)'
+            placeholder='Например F#m'
+            value={draftFilters.key}
+            onChange={(event) => setDraftFilters((prev) => ({ ...prev, key: event.target.value }))}
+          />
+
+          <Input
+            label='Максимальная цена Basic'
+            type='number'
+            value={draftFilters.priceMax}
+            onChange={(event) => setDraftFilters((prev) => ({ ...prev, priceMax: event.target.value }))}
+          />
+
+          <div className='row'>
+            <Button type='button' onClick={handleApplyFilters}>Применить</Button>
+            <Button type='button' variant='ghost' onClick={resetFilters}>Сбросить</Button>
+          </div>
+        </div>
+      </Drawer>
+
+      <TrackQuickViewModal track={quickViewTrack} onClose={() => setQuickViewTrack(null)} />
     </main>
   );
 };
+

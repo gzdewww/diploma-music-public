@@ -2,9 +2,12 @@
 import {
   FiChevronDown,
   FiChevronUp,
+  FiList,
   FiMusic,
   FiPause,
   FiPlay,
+  FiRepeat,
+  FiShuffle,
   FiSkipBack,
   FiSkipForward,
   FiVolume1,
@@ -31,12 +34,29 @@ const toRangeStyle = (value: number): CSSProperties => {
 
 export const MiniPlayer = () => {
   const [isCollapsed, setIsCollapsed] = useState(true);
-  const { state, playNext, playPrevious, seekTo, setVolumeLevel, togglePlayback } =
-    usePlayerController();
+  const [isQueueVisible, setIsQueueVisible] = useState(false);
+
+  const {
+    state,
+    cycleRepeat,
+    playNext,
+    playPrevious,
+    playQueueTrack,
+    seekTo,
+    setVolumeLevel,
+    togglePlayback,
+    toggleShuffleMode,
+  } = usePlayerController();
 
   if (!state.currentTrack) {
     return null;
   }
+
+  const queueItems = state.queue.length > 0
+    ? state.queue
+    : state.currentTrack
+      ? [state.currentTrack]
+      : [];
 
   const progressPercent =
     state.durationSec > 0
@@ -45,9 +65,16 @@ export const MiniPlayer = () => {
 
   const volumePercent = Math.min(100, Math.max(0, state.volume * 100));
 
-  const queueLength = state.queue.length > 0 ? state.queue.length : 1;
-  const currentIndex = state.queue.findIndex((track) => track.id === state.currentTrack?.id);
+  const queueLength = queueItems.length;
+  const currentIndex = queueItems.findIndex((track) => track.id === state.currentTrack?.id);
   const queuePosition = currentIndex >= 0 ? currentIndex + 1 : 1;
+
+  const repeatLabel =
+    state.repeatMode === 'one'
+      ? 'Повтор текущего трека'
+      : state.repeatMode === 'all'
+        ? 'Повтор очереди'
+        : 'Повтор выключен';
 
   return (
     <footer className={cn('mini-player', isCollapsed && 'mini-player--collapsed')}>
@@ -98,6 +125,35 @@ export const MiniPlayer = () => {
             />
 
             <IconActionButton
+              variant='ghost'
+              className={cn('button--toggle-icon', 'button--toggle-state', state.isShuffleEnabled && 'is-active')}
+              icon={<FiShuffle aria-hidden='true' />}
+              label={state.isShuffleEnabled ? 'Shuffle включен' : 'Shuffle выключен'}
+              onClick={toggleShuffleMode}
+            />
+
+            <IconActionButton
+              variant='ghost'
+              className={cn('button--toggle-icon', 'button--toggle-state', state.repeatMode !== 'off' && 'is-active')}
+              icon={
+                <span className='mini-player__repeat-icon'>
+                  <FiRepeat aria-hidden='true' />
+                  {state.repeatMode === 'one' ? <span className='mini-player__repeat-one'>1</span> : null}
+                </span>
+              }
+              label={repeatLabel}
+              onClick={cycleRepeat}
+            />
+
+            <IconActionButton
+              variant='ghost'
+              className={cn('button--toggle-icon', 'button--toggle-state', isQueueVisible && 'is-active')}
+              icon={<FiList aria-hidden='true' />}
+              label={isQueueVisible ? 'Скрыть очередь' : 'Показать очередь'}
+              onClick={() => setIsQueueVisible((prev) => !prev)}
+            />
+
+            <IconActionButton
               className='mini-player__collapse-toggle'
               variant='ghost'
               icon={
@@ -121,10 +177,11 @@ export const MiniPlayer = () => {
               type='range'
               min={0}
               max={Math.max(1, state.durationSec)}
+              step={0.01}
               value={Math.min(state.progressSec, state.durationSec || 0)}
               style={toRangeStyle(progressPercent)}
               aria-label='Позиция воспроизведения'
-              onChange={(event) => seekTo(Number(event.target.value))}
+              onInput={(event) => seekTo(Number((event.target as HTMLInputElement).value))}
             />
             <span className='mini-player__time'>{formatTime(state.durationSec)}</span>
           </div>
@@ -142,13 +199,41 @@ export const MiniPlayer = () => {
                 value={state.volume}
                 style={toRangeStyle(volumePercent)}
                 aria-label='Громкость'
-                onChange={(event) => setVolumeLevel(Number(event.target.value))}
+                onInput={(event) => setVolumeLevel(Number((event.target as HTMLInputElement).value))}
               />
               <FiVolume2 aria-hidden='true' />
             </div>
           </div>
+
+          {isQueueVisible ? (
+            <section className='mini-player__queue-panel'>
+              <div className='row row--between'>
+                <strong>Очередь воспроизведения</strong>
+                <small className='page__subtitle'>{queuePosition}/{queueLength}</small>
+              </div>
+
+              <div className='mini-player__queue-list'>
+                {queueItems.map((track, index) => (
+                  <button
+                    key={`${track.id}-${index}`}
+                    type='button'
+                    className={cn('mini-player__queue-item', track.id === state.currentTrack?.id && 'mini-player__queue-item--active')}
+                    onClick={() => void playQueueTrack(index)}
+                  >
+                    <span className='mini-player__queue-index'>{index + 1}</span>
+                    <span className='mini-player__queue-meta'>
+                      <strong>{track.title}</strong>
+                      <small>{track.producerDisplayName}</small>
+                    </span>
+                    <span className='mini-player__queue-extra'>{track.bpm} BPM</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
     </footer>
   );
 };
+

@@ -1,13 +1,21 @@
 ﻿import { Navigate, createBrowserRouter } from 'react-router-dom';
+import { RoleLandingRedirect } from '@/app/providers/router/RoleLandingRedirect';
 import { RouteGuard } from '@/app/providers/router/RouteGuard';
 import { LoginPage } from '@/pages/auth/LoginPage';
-import { ModerationPage } from '@/pages/admin/ModerationPage';
+import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
 import { CartPage } from '@/pages/cart/CartPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
+import { CheckoutPage } from '@/pages/checkout/CheckoutPage';
+import { HomeDiscoveryPage } from '@/pages/home/HomeDiscoveryPage';
+import { ModerationDashboardPage } from '@/pages/admin/ModerationDashboardPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
-import { MyTracksPage } from '@/pages/producer/MyTracksPage';
-import { UploadTrackPage } from '@/pages/producer/UploadTrackPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
+import { ProducersPage } from '@/pages/producers/ProducersPage';
+import { StudioBalancePage } from '@/pages/studio/StudioBalancePage';
+import { StudioDashboardPage } from '@/pages/studio/StudioDashboardPage';
+import { StudioTracksPage } from '@/pages/studio/StudioTracksPage';
+import { StudioTransactionsPage } from '@/pages/studio/StudioTransactionsPage';
+import { StudioUploadPage } from '@/pages/studio/StudioUploadPage';
 import { TrackDetailsPage } from '@/pages/track/TrackDetailsPage';
 import { AppShell } from '@/widgets/app-shell/ui/AppShell';
 
@@ -20,27 +28,40 @@ export const router = createBrowserRouter([
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <Navigate to='/catalog' replace /> },
+      { index: true, element: <RoleLandingRedirect /> },
+      { path: 'home', element: <HomeDiscoveryPage /> },
       { path: 'catalog', element: <CatalogPage /> },
+      { path: 'producers', element: <ProducersPage /> },
       { path: 'tracks/:trackId', element: <TrackDetailsPage /> },
       {
         element: <RouteGuard />,
         children: [
           { path: 'cart', element: <CartPage /> },
+          { path: 'checkout', element: <CheckoutPage /> },
           { path: 'profile', element: <ProfilePage /> },
         ],
       },
       {
         element: <RouteGuard allowedRoles={['PRODUCER']} />,
         children: [
-          { path: 'producer/upload', element: <UploadTrackPage /> },
-          { path: 'producer/tracks', element: <MyTracksPage /> },
+          { path: 'studio', element: <StudioDashboardPage /> },
+          { path: 'studio/tracks', element: <StudioTracksPage /> },
+          { path: 'studio/upload', element: <StudioUploadPage /> },
+          { path: 'studio/transactions', element: <StudioTransactionsPage /> },
+          { path: 'studio/balance', element: <StudioBalancePage /> },
         ],
       },
       {
         element: <RouteGuard allowedRoles={['ADMIN', 'MODERATOR']} />,
-        children: [{ path: 'admin/moderation', element: <ModerationPage /> }],
+        children: [{ path: 'moderation', element: <ModerationDashboardPage /> }],
       },
+      {
+        element: <RouteGuard allowedRoles={['ADMIN']} />,
+        children: [{ path: 'admin/overview', element: <AdminOverviewPage /> }],
+      },
+      { path: 'producer/upload', element: <Navigate to='/studio/upload' replace /> },
+      { path: 'producer/tracks', element: <Navigate to='/studio/tracks' replace /> },
+      { path: 'admin/moderation', element: <Navigate to='/moderation' replace /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

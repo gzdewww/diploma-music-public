@@ -86,7 +86,7 @@ export const TrackUploadForm = () => {
       </Button>
 
       {createTrackState.isSuccess ? (
-        <p className='page__subtitle'>Трек сохранён. В mock-режиме id сгенерирован локально.</p>
+        <p className='page__subtitle'>Трек успешно сохранён и отправлен в каталог.</p>
       ) : null}
     </form>
   );

@@ -1,0 +1,13 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900" fill="none">
+  <defs>
+    <linearGradient id="v3" x1="120" y1="120" x2="780" y2="820" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="900" rx="64" fill="#080613"/>
+  <circle cx="270" cy="290" r="210" fill="url(#v3)" fill-opacity="0.38"/>
+  <circle cx="680" cy="640" r="260" fill="#22D3EE" fill-opacity="0.2"/>
+  <text x="130" y="430" fill="#F5F3FF" font-size="82" font-family="Manrope, Segoe UI, sans-serif" font-weight="700">VOL III</text>
+  <text x="130" y="498" fill="#C4B5FD" font-size="30" font-family="Manrope, Segoe UI, sans-serif">Playlist Split Album</text>
+</svg>

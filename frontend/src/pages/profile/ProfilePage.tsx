@@ -1,53 +1,79 @@
-﻿import { useGetUsersQuery } from '@/entities/user/api/users.api';
-import { selectSessionUser } from '@/entities/session/model/session.selectors';
+﻿import { Link } from 'react-router-dom';
 import { useAppSelector } from '@/app/providers/store/hooks';
+import { selectFavoriteTrackIds } from '@/entities/engagement/model/engagement.selectors';
+import { selectPurchases } from '@/entities/order/model/order.selectors';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
-import { ErrorState } from '@/shared/ui/states/ErrorState';
-import { LoadingState } from '@/shared/ui/states/LoadingState';
 
 export const ProfilePage = () => {
   const sessionUser = useAppSelector(selectSessionUser);
-  const usersQuery = useGetUsersQuery();
+  const favoriteTrackIds = useAppSelector(selectFavoriteTrackIds);
+  const purchases = useAppSelector(selectPurchases);
+
+  const myPurchases = purchases.filter((purchase) => purchase.buyerId === sessionUser?.id);
+  const totalSpent = myPurchases.reduce((acc, purchase) => acc + purchase.total, 0);
 
   return (
     <main className='page'>
       <header className='page__header'>
-        <h1 className='page__title'>Профиль</h1>
-        <p className='page__subtitle'>
-          P1: расширенное редактирование профиля. Сейчас показан базовый профиль с backend-backed users.
-        </p>
+        <h1 className='page__title'>Профиль покупателя</h1>
+        <p className='page__subtitle'>История покупок, избранное и управление аккаунтом.</p>
       </header>
 
       {!sessionUser ? <EmptyState title='Сессия не найдена' /> : null}
 
       {sessionUser ? (
-        <section className='panel grid'>
-          <div>
+        <section className='studio-stats'>
+          <article className='panel studio-stat-card'>
             <strong>{sessionUser.displayName}</strong>
-          </div>
-          <div>{sessionUser.email}</div>
-          <div>Роль: {sessionUser.role}</div>
-          <div>Баланс: {sessionUser.tokenBalance} ток.</div>
+            <span>{sessionUser.email}</span>
+          </article>
+          <article className='panel studio-stat-card'>
+            <strong>{favoriteTrackIds.length}</strong>
+            <span>Треков в избранном</span>
+          </article>
+          <article className='panel studio-stat-card'>
+            <strong>{myPurchases.length}</strong>
+            <span>Покупок</span>
+          </article>
+          <article className='panel studio-stat-card'>
+            <strong>{totalSpent} ток.</strong>
+            <span>Потрачено</span>
+          </article>
         </section>
       ) : null}
 
-      <section style={{ marginTop: '16px' }}>
-        <h2 style={{ margin: '0 0 12px' }}>Пользователи (из backend /users)</h2>
-        {usersQuery.isLoading ? <LoadingState /> : null}
-        {usersQuery.isError ? <ErrorState message='Не удалось загрузить пользователей.' /> : null}
-        {usersQuery.data ? (
-          <div className='panel grid'>
-            {usersQuery.data.map((user) => (
-              <div key={user.id} className='row row--between'>
-                <span>
-                  {user.displayName} ({user.role.name})
-                </span>
-                <span>{user.tokenBalance} ток.</span>
+      {myPurchases.length > 0 ? (
+        <section className='panel grid'>
+          <h2 className='page-section__title'>История операций</h2>
+          {myPurchases.map((purchase) => (
+            <article key={purchase.id} className='profile-transaction'>
+              <div className='row row--between'>
+                <strong>Заказ #{purchase.id}</strong>
+                <strong>{purchase.total} ток.</strong>
               </div>
-            ))}
-          </div>
-        ) : null}
-      </section>
+              <div className='page__subtitle'>{new Date(purchase.createdAt).toLocaleString('ru-RU')}</div>
+              <div className='track-card__meta'>
+                {purchase.items.map((item) => (
+                  <span key={`${purchase.id}-${item.trackId}-${item.license}`} className='track-meta-pill'>
+                    {item.title} ({item.license})
+                  </span>
+                ))}
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : (
+        <EmptyState title='Покупок пока нет' description='После checkout покупки будут отображаться в кабинете.' />
+      )}
+
+      <div className='row section-row-spacer'>
+        <Link className='button button--ghost' to='/catalog'>
+          <span className='button__content'><span className='button__label'>Вернуться в каталог</span></span>
+        </Link>
+      </div>
     </main>
   );
 };
+
+

@@ -2,6 +2,7 @@
 import type { TrackSummary } from '@/entities/track/model/track.types';
 
 type PlayerStatus = 'idle' | 'playing' | 'paused';
+type RepeatMode = 'off' | 'all' | 'one';
 
 interface PlayerState {
   queue: TrackSummary[];
@@ -10,6 +11,8 @@ interface PlayerState {
   progressSec: number;
   durationSec: number;
   volume: number;
+  isShuffleEnabled: boolean;
+  repeatMode: RepeatMode;
 }
 
 const initialState: PlayerState = {
@@ -19,6 +22,8 @@ const initialState: PlayerState = {
   progressSec: 0,
   durationSec: 0,
   volume: 0.7,
+  isShuffleEnabled: false,
+  repeatMode: 'off',
 };
 
 export const playerSlice = createSlice({
@@ -46,6 +51,22 @@ export const playerSlice = createSlice({
     setVolume: (state, action: PayloadAction<number>) => {
       state.volume = action.payload;
     },
+    toggleShuffle: (state) => {
+      state.isShuffleEnabled = !state.isShuffleEnabled;
+    },
+    cycleRepeatMode: (state) => {
+      if (state.repeatMode === 'off') {
+        state.repeatMode = 'all';
+        return;
+      }
+
+      if (state.repeatMode === 'all') {
+        state.repeatMode = 'one';
+        return;
+      }
+
+      state.repeatMode = 'off';
+    },
   },
 });
 
@@ -56,4 +77,8 @@ export const {
   setProgressSec,
   setDurationSec,
   setVolume,
+  toggleShuffle,
+  cycleRepeatMode,
 } = playerSlice.actions;
+
+export type { PlayerState, PlayerStatus, RepeatMode };

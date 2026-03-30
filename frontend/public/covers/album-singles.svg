@@ -1,0 +1,13 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900" fill="none">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="900" y2="900" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="900" rx="64" fill="#0A0717"/>
+  <circle cx="680" cy="190" r="240" fill="url(#g1)" fill-opacity="0.35"/>
+  <circle cx="220" cy="760" r="280" fill="#8B5CF6" fill-opacity="0.24"/>
+  <text x="90" y="430" fill="#F5F3FF" font-size="76" font-family="Manrope, Segoe UI, sans-serif" font-weight="700">SINGLES</text>
+  <text x="90" y="500" fill="#C4B5FD" font-size="30" font-family="Manrope, Segoe UI, sans-serif">Local Audio Test Pack</text>
+</svg>

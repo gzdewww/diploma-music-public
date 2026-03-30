@@ -1,6 +1,15 @@
 ﻿import { memo, useCallback } from 'react';
-import { FiHeart, FiInfo, FiMusic, FiPlay } from 'react-icons/fi';
+import { FiEye, FiHeart, FiInfo, FiMusic, FiPlay } from 'react-icons/fi';
+import { FaBookmark, FaHeart, FaRegBookmark, FaRegHeart } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import {
+  selectIsTrackFavorited,
+  selectIsTrackLiked,
+  selectTrackViewCount,
+} from '@/entities/engagement/model/engagement.selectors';
+import { registerTrackView, toggleFavorite, toggleLike } from '@/entities/engagement/model/engagement.slice';
+import { selectHasExclusiveSaleForTrack } from '@/entities/order/model/order.selectors';
 import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import { AddToCartButton } from '@/features/cart/add-track/ui/AddToCartButton';
@@ -14,12 +23,14 @@ export type TrackViewMode = 'cards' | 'list' | 'table';
 interface TrackListProps {
   tracks: TrackSummary[];
   viewMode?: TrackViewMode;
+  onOpenQuickView?: (track: TrackSummary) => void;
 }
 
 interface TrackItemProps {
   track: TrackSummary;
   queue: TrackSummary[];
   onPlayTrack: (track: TrackSummary, queue: TrackSummary[]) => Promise<void>;
+  onOpenQuickView?: (track: TrackSummary) => void;
 }
 
 interface TrackActionsProps extends TrackItemProps {
@@ -51,10 +62,18 @@ const TrackActions = memo(({
   queue,
   onPlayTrack,
   detailsCompact = false,
+  onOpenQuickView,
 }: TrackActionsProps) => {
+  const dispatch = useAppDispatch();
+  const liked = useAppSelector(selectIsTrackLiked(track.id));
+  const favorited = useAppSelector(selectIsTrackFavorited(track.id));
+  const isExclusiveSold = useAppSelector(selectHasExclusiveSaleForTrack(track.id));
+  const isUnavailable = track.isArchived || isExclusiveSold;
+
   const handlePlay = useCallback(() => {
+    dispatch(registerTrackView(track.id));
     void onPlayTrack(track, queue);
-  }, [onPlayTrack, queue, track]);
+  }, [dispatch, onPlayTrack, queue, track]);
 
   return (
     <div className='track-actions'>
@@ -65,7 +84,33 @@ const TrackActions = memo(({
           label={`Воспроизвести ${track.title}`}
           onClick={handlePlay}
         />
-        <AddToCartButton track={track} compact />
+
+        <IconActionButton
+          variant='ghost'
+          className={cn('button--toggle-icon', 'button--toggle-like', liked && 'is-active')}
+          icon={liked ? <FaHeart aria-hidden='true' /> : <FaRegHeart aria-hidden='true' />}
+          label={liked ? 'Убрать лайк' : 'Поставить лайк'}
+          onClick={() => dispatch(toggleLike(track.id))}
+        />
+
+        <IconActionButton
+          variant='ghost'
+          className={cn('button--toggle-icon', 'button--toggle-favorite', favorited && 'is-active')}
+          icon={favorited ? <FaBookmark aria-hidden='true' /> : <FaRegBookmark aria-hidden='true' />}
+          label={favorited ? 'Убрать из избранного' : 'Добавить в избранное'}
+          onClick={() => dispatch(toggleFavorite(track.id))}
+        />
+
+        <AddToCartButton track={track} compact disabled={isUnavailable} />
+
+        {onOpenQuickView ? (
+          <IconActionButton
+            variant='ghost'
+            icon={<FiEye aria-hidden='true' />}
+            label='Быстрый просмотр'
+            onClick={() => onOpenQuickView(track)}
+          />
+        ) : null}
       </div>
 
       <Tooltip content='Открыть страницу трека'>
@@ -73,6 +118,7 @@ const TrackActions = memo(({
           className={cn('action-link', !detailsCompact && 'action-link--with-label')}
           to={`/tracks/${track.id}`}
           aria-label={`Открыть детали ${track.title}`}
+          onClick={() => dispatch(registerTrackView(track.id))}
         >
           <FiInfo aria-hidden='true' />
           {!detailsCompact ? <span>Детали</span> : null}
@@ -84,22 +130,42 @@ const TrackActions = memo(({
 
 TrackActions.displayName = 'TrackActions';
 
-const TrackCardItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
+const TrackStateBadge = ({ track }: { track: TrackSummary }) => {
+  const isExclusiveSold = useAppSelector(selectHasExclusiveSaleForTrack(track.id));
+
+  if (track.isArchived) {
+    return <span className='badge badge--warning'>Архив</span>;
+  }
+
+  if (isExclusiveSold) {
+    return <span className='badge badge--danger'>Exclusive sold</span>;
+  }
+
+  return null;
+};
+
+const TrackCardItem = memo(({ track, queue, onPlayTrack, onOpenQuickView }: TrackItemProps) => {
+  const liked = useAppSelector(selectIsTrackLiked(track.id));
+  const viewCount = useAppSelector(selectTrackViewCount(track.id));
+
   return (
     <Card className='track-showcase'>
       <Link className='track-showcase__media' to={`/tracks/${track.id}`}>
         <TrackCover track={track} className='track-cover track-cover--showcase' />
         <span className='track-showcase__shade' aria-hidden='true' />
-        <span className='badge track-showcase__genre'>{track.genres[0] ?? 'Unknown'}</span>
+        <span className='badge track-showcase__genre'>{track.genres[0] ?? 'Жанр'}</span>
       </Link>
 
       <div className='track-showcase__content'>
         <div className='row row--between'>
-          <strong>{track.title}</strong>
+          <strong className='track-card__title'>{track.title}</strong>
           <span className='track-showcase__price'>от {formatPrice(track.prices.basic)}</span>
         </div>
 
-        <div className='page__subtitle'>{track.producerDisplayName}</div>
+        <div className='row row--between'>
+          <div className='page__subtitle'>{track.producerDisplayName}</div>
+          <TrackStateBadge track={track} />
+        </div>
 
         <div className='track-card__meta'>
           <span className='track-meta-pill'>
@@ -109,12 +175,18 @@ const TrackCardItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
           <span className='track-meta-pill'>{track.key}</span>
           <span className='track-meta-pill'>
             <FiHeart aria-hidden='true' />
-            {track.likes}
+            {track.likes + (liked ? 1 : 0)}
           </span>
+          <span className='track-meta-pill'>Просм. {track.likes * 3 + viewCount}</span>
           <span className='track-meta-pill'>{dateFormatter.format(new Date(track.createdAt))}</span>
         </div>
 
-        <TrackActions track={track} queue={queue} onPlayTrack={onPlayTrack} />
+        <TrackActions
+          track={track}
+          queue={queue}
+          onPlayTrack={onPlayTrack}
+          onOpenQuickView={onOpenQuickView}
+        />
       </div>
     </Card>
   );
@@ -122,7 +194,9 @@ const TrackCardItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
 
 TrackCardItem.displayName = 'TrackCardItem';
 
-const TrackListItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
+const TrackListItem = memo(({ track, queue, onPlayTrack, onOpenQuickView }: TrackItemProps) => {
+  const liked = useAppSelector(selectIsTrackLiked(track.id));
+
   return (
     <Card className='track-row'>
       <Link className='track-row__cover' to={`/tracks/${track.id}`} aria-label={`Открыть ${track.title}`}>
@@ -131,17 +205,20 @@ const TrackListItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
 
       <div className='track-row__info'>
         <div className='row row--between'>
-          <strong>{track.title}</strong>
+          <strong className='track-row__title'>{track.title}</strong>
           <span className='track-row__price'>от {formatPrice(track.prices.basic)}</span>
         </div>
-        <div className='page__subtitle'>{track.producerDisplayName}</div>
+        <div className='row row--between'>
+          <div className='page__subtitle'>{track.producerDisplayName}</div>
+          <TrackStateBadge track={track} />
+        </div>
         <div className='track-card__meta'>
-          <span className='track-meta-pill'>{track.genres[0] ?? 'Unknown'}</span>
+          <span className='track-meta-pill'>{track.genres[0] ?? 'Жанр'}</span>
           <span className='track-meta-pill'>{track.bpm} BPM</span>
           <span className='track-meta-pill'>{track.key}</span>
           <span className='track-meta-pill'>
             <FiHeart aria-hidden='true' />
-            {track.likes}
+            {track.likes + (liked ? 1 : 0)}
           </span>
         </div>
       </div>
@@ -151,6 +228,7 @@ const TrackListItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
         queue={queue}
         onPlayTrack={onPlayTrack}
         detailsCompact
+        onOpenQuickView={onOpenQuickView}
       />
     </Card>
   );
@@ -158,7 +236,9 @@ const TrackListItem = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
 
 TrackListItem.displayName = 'TrackListItem';
 
-const TrackTableRow = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
+const TrackTableRow = memo(({ track, queue, onPlayTrack, onOpenQuickView }: TrackItemProps) => {
+  const liked = useAppSelector(selectIsTrackLiked(track.id));
+
   return (
     <tr>
       <td>
@@ -176,10 +256,10 @@ const TrackTableRow = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
           </div>
         </div>
       </td>
-      <td>{track.genres[0] ?? 'Unknown'}</td>
+      <td>{track.genres[0] ?? 'Жанр'}</td>
       <td>{track.bpm}</td>
       <td>{track.key}</td>
-      <td>{track.likes}</td>
+      <td>{track.likes + (liked ? 1 : 0)}</td>
       <td>{formatPrice(track.prices.basic)}</td>
       <td>
         <TrackActions
@@ -187,6 +267,7 @@ const TrackTableRow = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
           queue={queue}
           onPlayTrack={onPlayTrack}
           detailsCompact
+          onOpenQuickView={onOpenQuickView}
         />
       </td>
     </tr>
@@ -195,9 +276,10 @@ const TrackTableRow = memo(({ track, queue, onPlayTrack }: TrackItemProps) => {
 
 TrackTableRow.displayName = 'TrackTableRow';
 
-const TrackTable = ({ tracks, onPlayTrack }: {
+const TrackTable = ({ tracks, onPlayTrack, onOpenQuickView }: {
   tracks: TrackSummary[];
   onPlayTrack: (track: TrackSummary, queue: TrackSummary[]) => Promise<void>;
+  onOpenQuickView?: (track: TrackSummary) => void;
 }) => {
   return (
     <div className='track-table panel'>
@@ -220,6 +302,7 @@ const TrackTable = ({ tracks, onPlayTrack }: {
               track={track}
               queue={tracks}
               onPlayTrack={onPlayTrack}
+              onOpenQuickView={onOpenQuickView}
             />
           ))}
         </tbody>
@@ -228,7 +311,7 @@ const TrackTable = ({ tracks, onPlayTrack }: {
   );
 };
 
-export const TrackList = ({ tracks, viewMode = 'cards' }: TrackListProps) => {
+export const TrackList = ({ tracks, viewMode = 'cards', onOpenQuickView }: TrackListProps) => {
   const { playTrack } = usePlayerController();
 
   const handlePlayTrack = useCallback(
@@ -245,6 +328,7 @@ export const TrackList = ({ tracks, viewMode = 'cards' }: TrackListProps) => {
             track={track}
             queue={tracks}
             onPlayTrack={handlePlayTrack}
+            onOpenQuickView={onOpenQuickView}
           />
         ))}
       </div>
@@ -252,7 +336,7 @@ export const TrackList = ({ tracks, viewMode = 'cards' }: TrackListProps) => {
   }
 
   if (viewMode === 'table') {
-    return <TrackTable tracks={tracks} onPlayTrack={handlePlayTrack} />;
+    return <TrackTable tracks={tracks} onPlayTrack={handlePlayTrack} onOpenQuickView={onOpenQuickView} />;
   }
 
   return (
@@ -263,6 +347,7 @@ export const TrackList = ({ tracks, viewMode = 'cards' }: TrackListProps) => {
           track={track}
           queue={tracks}
           onPlayTrack={handlePlayTrack}
+          onOpenQuickView={onOpenQuickView}
         />
       ))}
     </div>

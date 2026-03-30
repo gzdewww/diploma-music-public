@@ -21,6 +21,6 @@ describe('ThemeProvider', () => {
     });
 
     expect(setPropertySpy).toHaveBeenCalled();
-    expect(setPropertySpy).toHaveBeenCalledWith('--color-primary', '#7c3aed');
+    expect(setPropertySpy).toHaveBeenCalledWith('--color-primary', '#c7a36a');
   });
 });

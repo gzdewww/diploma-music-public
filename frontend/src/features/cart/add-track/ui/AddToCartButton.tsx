@@ -1,8 +1,9 @@
 ﻿import { useCallback } from 'react';
 import { FiShoppingCart } from 'react-icons/fi';
-import { useAppDispatch } from '@/app/providers/store/hooks';
+import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
+import { selectHasExclusiveSaleForTrack } from '@/entities/order/model/order.selectors';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import { IconActionButton } from '@/shared/ui/button/IconActionButton';
 import { Button } from '@/shared/ui/button/Button';
@@ -11,14 +12,17 @@ interface AddToCartButtonProps {
   track: TrackSummary;
   license?: LicenseType;
   compact?: boolean;
+  disabled?: boolean;
 }
 
 export const AddToCartButton = ({
   track,
   license = 'BASIC',
   compact = false,
+  disabled = false,
 }: AddToCartButtonProps) => {
   const dispatch = useAppDispatch();
+  const isExclusiveSold = useAppSelector(selectHasExclusiveSaleForTrack(track.id));
 
   const resolvePrice = () => {
     if (license === 'PREMIUM') {
@@ -33,9 +37,16 @@ export const AddToCartButton = ({
   };
 
   const price = resolvePrice();
-  const actionLabel = `Добавить в корзину: ${license}, ${price} токенов`;
+  const isUnavailable = disabled || track.isArchived || isExclusiveSold;
+  const actionLabel = isUnavailable
+    ? `Трек ${track.title} временно недоступен для покупки`
+    : `Добавить в корзину: ${license}, ${price} токенов`;
 
   const handleAddToCart = useCallback(() => {
+    if (isUnavailable) {
+      return;
+    }
+
     dispatch(
       addCartItem({
         trackId: track.id,
@@ -45,7 +56,7 @@ export const AddToCartButton = ({
         price,
       }),
     );
-  }, [dispatch, license, price, track.id, track.producerDisplayName, track.title]);
+  }, [dispatch, isUnavailable, license, price, track.id, track.producerDisplayName, track.title]);
 
   if (compact) {
     return (
@@ -54,6 +65,7 @@ export const AddToCartButton = ({
         icon={<FiShoppingCart aria-hidden='true' />}
         label={actionLabel}
         onClick={handleAddToCart}
+        disabled={isUnavailable}
       />
     );
   }
@@ -63,8 +75,9 @@ export const AddToCartButton = ({
       variant='secondary'
       startIcon={<FiShoppingCart aria-hidden='true' />}
       onClick={handleAddToCart}
+      disabled={isUnavailable}
     >
-      {`${license} · ${price} ток.`}
+      {isUnavailable ? 'Недоступно' : `${license} · ${price} ток.`}
     </Button>
   );
 };

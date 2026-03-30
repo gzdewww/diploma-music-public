@@ -5,9 +5,7 @@ export const UploadTrackPage = () => {
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title'>Загрузка трека</h1>
-        <p className='page__subtitle'>
-          P0: upload preview + метаданные. ZIP и черновики помечены как P1/P2 в roadmap.
-        </p>
+        <p className='page__subtitle'>Добавьте аудио, метаданные и лицензии для публикации в каталоге.</p>
       </header>
 
       <TrackUploadForm />
