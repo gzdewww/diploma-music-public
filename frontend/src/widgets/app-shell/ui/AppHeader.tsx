@@ -1,14 +1,29 @@
 ﻿import type { MouseEvent } from 'react';
-import { FiBell, FiChevronDown, FiLogOut, FiMenu, FiSearch, FiShoppingCart } from 'react-icons/fi';
+import {
+  FiBell,
+  FiChevronDown,
+  FiLogOut,
+  FiMenu,
+  FiSearch,
+  FiShoppingCart,
+} from 'react-icons/fi';
 import { NavLink } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { clearSession } from '@/entities/session/model/session.slice';
 import { selectCartCount, selectCartTotal } from '@/entities/cart/model/cart.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import { clearSession } from '@/entities/session/model/session.slice';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button/Button';
-import { getHeaderWorkspaceEntry, publicNavItems } from '@/widgets/app-shell/model/navigation';
-import { toggleGlobalSearch, toggleNotifications, toggleQuickCart, toggleSidebar } from '@/widgets/app-shell/model/shell.slice';
+import {
+  getHeaderWorkspaceEntry,
+  publicNavItems,
+} from '@/widgets/app-shell/model/navigation';
+import {
+  toggleGlobalSearch,
+  toggleNotifications,
+  toggleQuickCart,
+  toggleSidebar,
+} from '@/widgets/app-shell/model/shell.slice';
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   cn('app-header__link', isActive && 'app-header__link--active');
@@ -18,6 +33,7 @@ export const AppHeader = () => {
   const user = useAppSelector(selectSessionUser);
   const cartCount = useAppSelector(selectCartCount);
   const cartTotal = useAppSelector(selectCartTotal);
+
   const workspaceEntry = getHeaderWorkspaceEntry(user?.role);
 
   const handleDropdownLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -30,8 +46,8 @@ export const AppHeader = () => {
 
   return (
     <header className='app-header'>
-      <div className='page row row--between app-header__inner'>
-        <div className='row app-header__left'>
+      <div className='header-container app-header__inner'>
+        <div className='app-header__start'>
           <Button
             type='button'
             variant='ghost'
@@ -46,17 +62,17 @@ export const AppHeader = () => {
             <span className='app-header__logo-dot' aria-hidden='true' />
             <strong>DIPLOMA MUSIC</strong>
           </NavLink>
-
-          <nav className='row app-header__nav'>
-            {publicNavItems.map((item) => (
-              <NavLink key={item.to} className={navLinkClassName} to={item.to}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
         </div>
 
-        <div className='row app-header__actions'>
+        <nav className='app-header__nav'>
+          {publicNavItems.map((item) => (
+            <NavLink key={item.to} className={navLinkClassName} to={item.to}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className='app-header__actions'>
           <Button
             type='button'
             variant='ghost'
@@ -95,13 +111,23 @@ export const AppHeader = () => {
 
               <div className='app-header__dropdown-menu'>
                 {workspaceEntry ? (
-                  <NavLink className={navLinkClassName} to={workspaceEntry.to} onClick={handleDropdownLinkClick}>
+                  <NavLink
+                    className={navLinkClassName}
+                    to={workspaceEntry.to}
+                    onClick={handleDropdownLinkClick}
+                  >
                     {workspaceEntry.label}
                   </NavLink>
                 ) : null}
-                <NavLink className={navLinkClassName} to='/profile' onClick={handleDropdownLinkClick}>
+
+                <NavLink
+                  className={navLinkClassName}
+                  to='/profile'
+                  onClick={handleDropdownLinkClick}
+                >
                   Профиль
                 </NavLink>
+
                 <Button
                   type='button'
                   variant='ghost'

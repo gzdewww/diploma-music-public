@@ -1,6 +1,6 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { FiUsers } from 'react-icons/fi';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
@@ -12,10 +12,23 @@ import { ErrorState } from '@/shared/ui/states/ErrorState';
 import { LoadingState } from '@/shared/ui/states/LoadingState';
 
 export const ProducersPage = () => {
-  const [query, setQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const dispatch = useAppDispatch();
   const followedProducerNames = useAppSelector(selectFollowedProducerNames);
   const tracksQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 100, sort: 'popular' });
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+
+    if (query.trim()) {
+      next.set('q', query.trim());
+    }
+
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [query, searchParams, setSearchParams]);
 
   const producers = useMemo(() => {
     const map = new Map<string, { name: string; tracks: number; likes: number; minPrice: number }>();

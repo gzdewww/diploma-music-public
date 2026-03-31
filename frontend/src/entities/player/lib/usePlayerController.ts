@@ -63,7 +63,7 @@ export const usePlayerController = () => {
     (force = false) => {
       const currentTime = audioEngine.element.currentTime || 0;
 
-      if (force || Math.abs(currentTime - progressLastCommitRef.current) >= 0.028) {
+      if (force || Math.abs(currentTime - progressLastCommitRef.current) >= 0.08) {
         progressLastCommitRef.current = currentTime;
         dispatch(setProgressSec(currentTime));
       }
@@ -330,3 +330,4 @@ export const usePlayerController = () => {
     playQueueTrack,
   };
 };
+

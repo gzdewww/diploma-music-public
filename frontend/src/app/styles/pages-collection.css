@@ -1,0 +1,60 @@
+﻿.collection-page {
+  gap: var(--space-4);
+}
+
+.collection-hero {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  background:
+    radial-gradient(circle at 82% 10%, rgb(var(--dynamic-rgb) / 0.2), transparent 44%),
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 90%, black 10%), color-mix(in srgb, var(--surface) 92%, black 8%));
+}
+
+.collection-hero__cover {
+  inline-size: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 0.0625rem solid color-mix(in srgb, var(--color-border-soft) 72%, transparent);
+  background: color-mix(in srgb, var(--card) 86%, black 14%);
+}
+
+.collection-hero__cover-image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.collection-hero__cover-fallback {
+  inline-size: 100%;
+  block-size: 100%;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  color: rgb(var(--dynamic-rgb) / 0.85);
+}
+
+.collection-hero__meta {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.collection-hero__eyebrow {
+  color: rgb(var(--dynamic-soft-rgb) / 0.92);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 52rem) {
+  .collection-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .collection-hero__cover {
+    inline-size: min(100%, 18rem);
+  }
+}

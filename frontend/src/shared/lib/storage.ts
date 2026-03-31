@@ -1,6 +1,7 @@
 ﻿import type { CartState } from '@/entities/cart/model/cart.types';
 import type { EngagementState } from '@/entities/engagement/model/engagement.types';
 import type { OrderState } from '@/entities/order/model/order.types';
+import type { PlayerState } from '@/entities/player/model/player.slice';
 import type { SessionState } from '@/entities/session/model/session.types';
 import type { SubscriptionState } from '@/entities/subscription/model/subscription.types';
 
@@ -9,6 +10,7 @@ const STORAGE_KEY = 'diploma_music_frontend_state';
 interface PersistedState {
   session: SessionState;
   cart: CartState;
+  player: Pick<PlayerState, 'volume'>;
   engagement: EngagementState;
   orders: OrderState;
   subscriptions: SubscriptionState;
@@ -22,7 +24,16 @@ export const loadState = (): Partial<PersistedState> | undefined => {
       return undefined;
     }
 
-    return JSON.parse(serialized) as PersistedState;
+    const parsed = JSON.parse(serialized) as Partial<PersistedState>;
+
+    if (parsed.player) {
+      const volume = Number(parsed.player.volume);
+      parsed.player = {
+        volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.7,
+      };
+    }
+
+    return parsed;
   } catch {
     return undefined;
   }

@@ -1,0 +1,17 @@
+﻿.loading-state,
+.error-state,
+.empty-state {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.empty-state p,
+.error-state p,
+.loading-state p {
+  color: var(--color-text-secondary);
+}
+
+.section-inline-title {
+  font-size: 1rem;
+  font-weight: 700;
+}

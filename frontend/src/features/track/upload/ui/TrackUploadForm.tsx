@@ -1,4 +1,5 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod';
+﻿import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useCreateTrackMutation } from '@/entities/track/api/tracks.api';
@@ -39,11 +40,15 @@ type UploadTrackValues = z.infer<typeof uploadTrackSchema>;
 
 export const TrackUploadForm = () => {
   const [createTrack, createTrackState] = useCreateTrackMutation();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const { register, formState, handleSubmit, reset } = useForm<UploadTrackValues>({
     resolver: zodResolver(uploadTrackSchema),
   });
 
   const onSubmit = async (values: UploadTrackValues) => {
+    setSubmitError(null);
+
     const previewFile = values.previewFile.item(0);
 
     if (!previewFile) {
@@ -52,41 +57,118 @@ export const TrackUploadForm = () => {
 
     const stems = values.stemsArchive?.item(0) ?? undefined;
 
-    await createTrack({
-      title: values.title,
-      bpm: Number(values.bpm),
-      key: values.key,
-      genres: values.genresRaw.split(',').map((genre) => genre.trim()).filter(Boolean),
-      tags: (values.tagsRaw ?? '').split(',').map((tag) => tag.trim()).filter(Boolean),
-      basicPrice: Number(values.basicPrice),
-      premiumPrice: Number(values.premiumPrice),
-      exclusivePrice: Number(values.exclusivePrice),
-      previewFile,
-      stemsArchive: stems,
-    }).unwrap();
+    try {
+      await createTrack({
+        title: values.title,
+        bpm: Number(values.bpm),
+        key: values.key,
+        genres: values.genresRaw
+          .split(',')
+          .map((genre) => genre.trim())
+          .filter(Boolean),
+        tags: (values.tagsRaw ?? '')
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+        basicPrice: Number(values.basicPrice),
+        premiumPrice: Number(values.premiumPrice),
+        exclusivePrice: Number(values.exclusivePrice),
+        previewFile,
+        stemsArchive: stems,
+      }).unwrap();
 
-    reset();
+      reset();
+    } catch {
+      setSubmitError('Не удалось сохранить трек. Проверьте данные и попробуйте снова.');
+    }
   };
 
   return (
     <form className='panel grid' onSubmit={handleSubmit(onSubmit)}>
-      <Input label='Название трека' error={formState.errors.title?.message} {...register('title')} />
-      <Input label='BPM' type='number' error={formState.errors.bpm?.message} {...register('bpm')} />
-      <Input label='Тональность' placeholder='F#m' error={formState.errors.key?.message} {...register('key')} />
-      <Input label='Жанры (через запятую)' error={formState.errors.genresRaw?.message} {...register('genresRaw')} />
-      <Input label='Теги (через запятую)' error={formState.errors.tagsRaw?.message} {...register('tagsRaw')} />
-      <Input label='Цена Basic' type='number' error={formState.errors.basicPrice?.message} {...register('basicPrice')} />
-      <Input label='Цена Premium' type='number' error={formState.errors.premiumPrice?.message} {...register('premiumPrice')} />
-      <Input label='Цена Exclusive' type='number' error={formState.errors.exclusivePrice?.message} {...register('exclusivePrice')} />
-      <Input label='Preview mp3/wav' type='file' accept='.mp3,.wav' error={formState.errors.previewFile?.message} {...register('previewFile')} />
-      <Input label='Stems zip (опционально)' type='file' accept='.zip' {...register('stemsArchive')} />
+      <Input
+        label='Название трека'
+        hint='Название видно покупателю в каталоге.'
+        error={formState.errors.title?.message}
+        {...register('title')}
+      />
+
+      <Input
+        label='BPM'
+        type='number'
+        hint='Рекомендуемый диапазон 40–220 BPM.'
+        error={formState.errors.bpm?.message}
+        {...register('bpm')}
+      />
+
+      <Input
+        label='Тональность'
+        placeholder='F#m'
+        hint='Формат: C#m, Am и т.д.'
+        error={formState.errors.key?.message}
+        {...register('key')}
+      />
+
+      <Input
+        label='Жанры (через запятую)'
+        hint='Например: Trap, Drill, Jersey Club.'
+        error={formState.errors.genresRaw?.message}
+        {...register('genresRaw')}
+      />
+
+      <Input
+        label='Теги (через запятую)'
+        hint='Теги влияют на поиск и discovery-блоки.'
+        error={formState.errors.tagsRaw?.message}
+        {...register('tagsRaw')}
+      />
+
+      <div className='catalog-drawer-grid'>
+        <Input
+          label='Цена Basic'
+          type='number'
+          error={formState.errors.basicPrice?.message}
+          {...register('basicPrice')}
+        />
+        <Input
+          label='Цена Premium'
+          type='number'
+          error={formState.errors.premiumPrice?.message}
+          {...register('premiumPrice')}
+        />
+      </div>
+
+      <Input
+        label='Цена Exclusive'
+        type='number'
+        error={formState.errors.exclusivePrice?.message}
+        {...register('exclusivePrice')}
+      />
+
+      <Input
+        label='Preview mp3/wav'
+        type='file'
+        accept='.mp3,.wav'
+        hint='Файл обязателен для предпрослушки в каталоге.'
+        error={formState.errors.previewFile?.message}
+        {...register('previewFile')}
+      />
+
+      <Input
+        label='Stems zip (опционально)'
+        type='file'
+        accept='.zip'
+        hint='Опционально для Premium / Exclusive.'
+        {...register('stemsArchive')}
+      />
+
+      {submitError ? <p className='form-hint form-hint--danger'>{submitError}</p> : null}
 
       <Button type='submit' disabled={createTrackState.isLoading}>
-        {createTrackState.isLoading ? 'Загрузка...' : 'Сохранить трек'}
+        {createTrackState.isLoading ? 'Сохранение...' : 'Сохранить трек'}
       </Button>
 
       {createTrackState.isSuccess ? (
-        <p className='page__subtitle'>Трек успешно сохранён и отправлен в каталог.</p>
+        <p className='page__subtitle'>Трек сохранён и отправлен в каталог.</p>
       ) : null}
     </form>
   );

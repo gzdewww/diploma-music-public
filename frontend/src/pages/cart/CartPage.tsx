@@ -3,6 +3,7 @@ import { FiShoppingBag, FiTrash, FiTrash2 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart, removeCartItem } from '@/entities/cart/model/cart.slice';
+import type { LicenseType } from '@/entities/cart/model/cart.types';
 import { selectCartCount, selectCartItems, selectCartTotal } from '@/entities/cart/model/cart.selectors';
 import { selectPurchases } from '@/entities/order/model/order.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
@@ -38,10 +39,10 @@ export const CartPage = () => {
   }, [dispatch]);
 
   const handleRemoveItem = useCallback(
-    (trackId: string, license: (typeof items)[number]['license']) => {
+    (trackId: string, license: LicenseType) => {
       dispatch(removeCartItem({ trackId, license }));
     },
-    [dispatch, items],
+    [dispatch],
   );
 
   return (
@@ -124,6 +125,8 @@ export const CartPage = () => {
     </main>
   );
 };
+
+
 
 
 

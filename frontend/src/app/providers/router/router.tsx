@@ -3,12 +3,14 @@ import { RoleLandingRedirect } from '@/app/providers/router/RoleLandingRedirect'
 import { RouteGuard } from '@/app/providers/router/RouteGuard';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
+import { AlbumPage } from '@/pages/album/AlbumPage';
 import { CartPage } from '@/pages/cart/CartPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
 import { CheckoutPage } from '@/pages/checkout/CheckoutPage';
 import { HomeDiscoveryPage } from '@/pages/home/HomeDiscoveryPage';
 import { ModerationDashboardPage } from '@/pages/admin/ModerationDashboardPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
+import { PlaylistPage } from '@/pages/playlist/PlaylistPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { ProducersPage } from '@/pages/producers/ProducersPage';
 import { StudioBalancePage } from '@/pages/studio/StudioBalancePage';
@@ -33,6 +35,8 @@ export const router = createBrowserRouter([
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'producers', element: <ProducersPage /> },
       { path: 'tracks/:trackId', element: <TrackDetailsPage /> },
+      { path: 'albums/:albumSlug', element: <AlbumPage /> },
+      { path: 'playlists/:playlistSlug', element: <PlaylistPage /> },
       {
         element: <RouteGuard />,
         children: [

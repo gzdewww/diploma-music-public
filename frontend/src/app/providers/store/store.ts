@@ -23,9 +23,19 @@ const rootReducer = combineReducers({
 
 const persistedState = loadState();
 
+const preloadedState = persistedState
+  ? {
+      ...persistedState,
+      player: {
+        ...playerSlice.getInitialState(),
+        ...(persistedState.player ?? {}),
+      },
+    }
+  : undefined;
+
 export const store = configureStore({
   reducer: rootReducer,
-  preloadedState: persistedState,
+  preloadedState,
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(baseApi.middleware),
 });
@@ -34,6 +44,9 @@ store.subscribe(() => {
   saveState({
     session: store.getState().session,
     cart: store.getState().cart,
+    player: {
+      volume: store.getState().player.volume,
+    },
     engagement: store.getState().engagement,
     orders: store.getState().orders,
     subscriptions: store.getState().subscriptions,

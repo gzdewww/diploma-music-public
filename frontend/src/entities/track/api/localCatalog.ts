@@ -4,7 +4,40 @@
   TrackSummary,
 } from '@/entities/track/model/track.types';
 
-const localTracks: TrackSummary[] = [
+const TEST_COVER_URLS = [
+  'https://i.ytimg.com/vi/DbkF5rCNA74/hqdefault.jpg',
+  'https://i.ytimg.com/vi/gv9y1HetPZM/hqdefault.jpg',
+  'https://i.ytimg.com/vi/ayYh9FzRZFQ/hqdefault.jpg',
+  'https://i.ytimg.com/vi/Bd5rnPl2DUA/hqdefault.jpg',
+  'https://i.ytimg.com/vi/jUyBYs5U9DM/hqdefault.jpg',
+  'https://i.ytimg.com/vi/1IrCFAgbJ-U/hqdefault.jpg',
+  'https://i.ytimg.com/vi/xxdS6hwjkAc/hqdefault.jpg',
+  'https://i.ytimg.com/vi/o1L5kZZfA-0/hqdefault.jpg',
+  'https://i.ytimg.com/vi/1jTpLxWPLiE/hqdefault.jpg',
+  'https://i.ytimg.com/vi/I0zJ3bysvlU/hqdefault.jpg',
+  'https://i.ytimg.com/vi/wtp2tTnEtUQ/hqdefault.jpg',
+  'https://i.ytimg.com/vi/HVhurEviJUw/hqdefault.jpg',
+  'https://i.ytimg.com/vi/GNxq9lfzY6w/hqdefault.jpg',
+  'https://i.ytimg.com/vi/SPekkGGkZms/hqdefault.jpg',
+  'https://i.ytimg.com/vi/LmaQ50MkmLA/hqdefault.jpg',
+  'https://i.ytimg.com/vi/YyWkhziHjC8/hqdefault.jpg',
+  'https://i.ytimg.com/vi/DfBTsbmERNE/hqdefault.jpg',
+  'https://i.ytimg.com/vi/beDKy9clYKY/hqdefault.jpg',
+  'https://i.ytimg.com/vi/FFgFE1MNdaA/hqdefault.jpg',
+  'https://i.ytimg.com/vi/KPvINncD1i4/hqdefault.jpg',
+  'https://i.ytimg.com/vi/juCw9VvC4vM/hqdefault.jpg',
+  'https://i.ytimg.com/vi/zgZY4qstmP4/hqdefault.jpg',
+  'https://i.ytimg.com/vi/cbJDFCoUkHo/hqdefault.jpg',
+  'https://i.ytimg.com/vi/HU7dhJbkpKA/hqdefault.jpg',
+  'https://i.ytimg.com/vi/nrpV7LHvMsg/hqdefault.jpg',
+  'https://i.ytimg.com/vi/Qr6zT3J12Ok/hqdefault.jpg',
+  'https://i.ytimg.com/vi/0Q6glvNNFuE/hqdefault.jpg',
+  'https://i.ytimg.com/vi/gRzjewc09kk/hqdefault.jpg',
+  'https://i.ytimg.com/vi/cAdiWtRaWd8/hqdefault.jpg',
+  'https://i.ytimg.com/vi/8j86uzJlvHg/hqdefault.jpg',
+] as const;
+
+const baseLocalTracks: TrackSummary[] = [
   {
     id: 'trk-101',
     title: 'YEAT x DON TOLIVER OCTANE TYPE BEAT 2026 BODIES',
@@ -519,6 +552,13 @@ const localTracks: TrackSummary[] = [
   },
 ];
 
+const localTracks: TrackSummary[] = baseLocalTracks.map((track, index) => {
+  return {
+    ...track,
+    coverUrl: TEST_COVER_URLS[index % TEST_COVER_URLS.length],
+  };
+});
+
 const sortTracks = (tracks: TrackSummary[], sort: CatalogTracksParams['sort']) => {
   const copy = [...tracks];
 
@@ -570,5 +610,6 @@ export const getLocalCatalog = (
 export const getLocalTrackById = (trackId: string): TrackSummary | undefined => {
   return localTracks.find((track) => track.id === trackId);
 };
+
 
 

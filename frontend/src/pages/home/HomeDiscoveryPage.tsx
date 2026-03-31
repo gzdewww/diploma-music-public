@@ -47,7 +47,6 @@ export const HomeDiscoveryPage = () => {
     <main className='page'>
       <section className='discovery-hero panel'>
         <div className='discovery-hero__copy'>
-          <span className='badge badge--overline'>Музыкальная платформа</span>
           <h1 className='page__title page__title--hero'>Найдите бит, лицензируйте и запускайте релиз быстрее</h1>
           <p className='page__subtitle page__subtitle--hero'>
             Discovery-first опыт: быстрый поиск, свежие подборки и мгновенный переход к покупке.
@@ -161,5 +160,7 @@ export const HomeDiscoveryPage = () => {
     </main>
   );
 };
+
+
 
 

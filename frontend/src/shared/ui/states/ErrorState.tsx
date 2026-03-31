@@ -10,8 +10,9 @@ export const ErrorState = ({
   onRetry,
 }: ErrorStateProps) => {
   return (
-    <div className='panel grid'>
+    <div className='panel error-state'>
       <strong>{message}</strong>
+      <p>Проверьте соединение и повторите попытку.</p>
       {onRetry ? <Button onClick={onRetry}>Повторить</Button> : null}
     </div>
   );

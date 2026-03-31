@@ -18,15 +18,25 @@ import {
 import { NavLink } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { selectCartCount, selectCartTotal } from '@/entities/cart/model/cart.selectors';
-import { selectFavoriteTrackIds, selectLikedTrackIds } from '@/entities/engagement/model/engagement.selectors';
+import {
+  selectFavoriteTrackIds,
+  selectLikedTrackIds,
+} from '@/entities/engagement/model/engagement.selectors';
 import { selectPurchaseCount } from '@/entities/order/model/order.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import type { AppRole } from '@/entities/session/model/session.types';
 import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button/Button';
-import { publicNavItems, getWorkspaceNavItems } from '@/widgets/app-shell/model/navigation';
-import { toggleGlobalSearch, toggleNotifications, toggleQuickCart } from '@/widgets/app-shell/model/shell.slice';
+import {
+  getWorkspaceNavItems,
+  publicNavItems,
+} from '@/widgets/app-shell/model/navigation';
+import {
+  toggleGlobalSearch,
+  toggleNotifications,
+  toggleQuickCart,
+} from '@/widgets/app-shell/model/shell.slice';
 
 interface AppSidebarProps {
   isOpen: boolean;
@@ -91,7 +101,10 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
   const followedCount = useAppSelector(selectFollowedProducerNames).length;
   const purchaseCount = useAppSelector(selectPurchaseCount);
 
-  const userInitials = useMemo(() => (user ? getUserInitials(user.displayName) : 'GM'), [user]);
+  const userInitials = useMemo(
+    () => (user ? getUserInitials(user.displayName) : 'GM'),
+    [user],
+  );
   const isBackOffice = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
 
   const triggerAction = (actionCreator: () => { type: string }) => {
@@ -110,7 +123,7 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
 
       <aside className={cn('app-sidebar', isOpen && 'app-sidebar--open')}>
         <div className='app-sidebar__header'>
-          <strong>Рабочая панель</strong>
+          <strong>Workspace</strong>
           <Button
             type='button'
             variant='ghost'
@@ -126,12 +139,15 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
           {user ? (
             <>
               <div className='app-sidebar__profile-head'>
-                <span className='app-sidebar__avatar' aria-hidden='true'>{userInitials}</span>
+                <span className='app-sidebar__avatar' aria-hidden='true'>
+                  {userInitials}
+                </span>
                 <div className='app-sidebar__profile-meta'>
                   <strong>{user.displayName}</strong>
                   <small>{roleLabels[user.role]}</small>
                 </div>
               </div>
+
               <div className='app-sidebar__profile-balance'>
                 <span>Баланс</span>
                 <strong>{user.tokenBalance} ток.</strong>
@@ -140,27 +156,34 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
           ) : (
             <div className='app-sidebar__profile-meta'>
               <strong>Гостевой режим</strong>
-              <small>Войдите, чтобы открыть личные рабочие разделы.</small>
+              <small>Войдите, чтобы открыть личные разделы.</small>
             </div>
           )}
         </section>
 
         <section className='app-sidebar__section'>
-          <small className='app-sidebar__section-title'>Сигналы</small>
+          <small className='app-sidebar__section-title'>Signals</small>
           <nav className='app-sidebar__metrics'>
             <NavLink to='/cart' className={metricLinkClassName} onClick={onClose}>
               <span>Корзина</span>
               <strong>{cartCount} · {cartTotal}</strong>
             </NavLink>
+
             <NavLink to='/profile' className={metricLinkClassName} onClick={onClose}>
               <span>Избранное</span>
               <strong>{favoriteCount}</strong>
             </NavLink>
+
             <NavLink to='/profile' className={metricLinkClassName} onClick={onClose}>
               <span>Лайки</span>
               <strong>{likedCount}</strong>
             </NavLink>
-            <NavLink to={isBackOffice ? '/moderation' : '/producers'} className={metricLinkClassName} onClick={onClose}>
+
+            <NavLink
+              to={isBackOffice ? '/moderation' : '/producers'}
+              className={metricLinkClassName}
+              onClick={onClose}
+            >
               <span>{isBackOffice ? 'Заявки' : 'Подписки'}</span>
               <strong>{isBackOffice ? purchaseCount : followedCount}</strong>
             </NavLink>
@@ -169,15 +192,23 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
 
         {workspaceItems.length > 0 ? (
           <section className='app-sidebar__section'>
-            <small className='app-sidebar__section-title'>Workspace</small>
+            <small className='app-sidebar__section-title'>Навигация</small>
             <nav className='app-sidebar__nav'>
               {workspaceItems.map((item) => (
-                <NavLink key={item.to} to={item.to} className={sidebarLinkClassName} onClick={onClose}>
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={sidebarLinkClassName}
+                  onClick={onClose}
+                >
                   <span className='app-sidebar__link-label'>
                     {resolveSidebarIcon(item.to)}
                     <span>{item.label}</span>
                   </span>
-                  {item.hint ? <small className='app-sidebar__link-hint'>{item.hint}</small> : null}
+
+                  {item.hint ? (
+                    <small className='app-sidebar__link-hint'>{item.hint}</small>
+                  ) : null}
                 </NavLink>
               ))}
             </nav>
@@ -185,7 +216,7 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
         ) : null}
 
         <section className='app-sidebar__section'>
-          <small className='app-sidebar__section-title'>Быстрые действия</small>
+          <small className='app-sidebar__section-title'>Actions</small>
           <div className='app-sidebar__quick-actions'>
             <Button
               type='button'
@@ -196,6 +227,7 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
             >
               Открыть поиск
             </Button>
+
             <Button
               type='button'
               variant='ghost'
@@ -205,6 +237,7 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
             >
               Быстрая корзина
             </Button>
+
             <Button
               type='button'
               variant='ghost'
@@ -221,7 +254,12 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
           <small className='app-sidebar__section-title'>Marketplace</small>
           <nav className='app-sidebar__nav'>
             {publicNavItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={sidebarLinkClassName} onClick={onClose}>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={sidebarLinkClassName}
+                onClick={onClose}
+              >
                 <span className='app-sidebar__link-label'>
                   {resolveSidebarIcon(item.to)}
                   <span>{item.label}</span>
@@ -234,7 +272,3 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
     </>
   );
 };
-
-
-
-

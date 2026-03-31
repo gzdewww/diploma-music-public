@@ -8,12 +8,14 @@ export interface SelectOption {
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
+  hint?: string;
   error?: string;
   options: SelectOption[];
 }
 
 export const Select = ({
   label,
+  hint,
   error,
   options,
   className,
@@ -30,6 +32,7 @@ export const Select = ({
         ))}
       </select>
       {error ? <span className='field__error'>{error}</span> : null}
+      {!error && hint ? <span className='field__hint'>{hint}</span> : null}
     </label>
   );
 };

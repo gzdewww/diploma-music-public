@@ -6,9 +6,9 @@
   description?: string;
 }) => {
   return (
-    <div className='panel'>
+    <div className='panel empty-state'>
       <strong>{title}</strong>
-      {description ? <p className='page__subtitle'>{description}</p> : null}
+      {description ? <p>{description}</p> : null}
     </div>
   );
 };

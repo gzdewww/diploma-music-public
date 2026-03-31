@@ -1,6 +1,6 @@
 ﻿import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import globalsCss from '@/app/styles/globals.css?raw';
+import formsCss from '@/app/styles/forms.css?raw';
 import { Button } from '@/shared/ui/button/Button';
 
 describe('Button', () => {
@@ -12,7 +12,7 @@ describe('Button', () => {
     expect(button).toHaveClass('button--primary');
   });
 
-  it('uses color tokens for primary background in globals.css', () => {
-    expect(globalsCss).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--color-primary\)/s);
+  it('uses design tokens for primary background', () => {
+    expect(formsCss).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--primary-accent\)/s);
   });
 });

@@ -49,7 +49,7 @@ export const playerSlice = createSlice({
       state.durationSec = action.payload;
     },
     setVolume: (state, action: PayloadAction<number>) => {
-      state.volume = action.payload;
+      state.volume = Math.min(1, Math.max(0, action.payload));
     },
     toggleShuffle: (state) => {
       state.isShuffleEnabled = !state.isShuffleEnabled;
@@ -82,3 +82,4 @@ export const {
 } = playerSlice.actions;
 
 export type { PlayerState, PlayerStatus, RepeatMode };
+

@@ -1,7 +1,7 @@
 ﻿import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@/app/providers/store/hooks';
 import { getRoleDestination } from '@/app/providers/router/roleDestinations';
 import { setSession } from '@/entities/session/model/session.slice';
@@ -65,25 +65,32 @@ export const SignInForm = () => {
       <Input
         label='Email'
         placeholder='producer@mail.com'
+        hint='Используется как идентификатор локальной сессии.'
         error={formState.errors.email?.message}
+        autoComplete='email'
         {...register('email')}
       />
 
       <Input
         label='Display name'
         placeholder='fortuunn5'
+        hint='Имя отображается в каталоге и в личном workspace.'
         error={formState.errors.displayName?.message}
+        autoComplete='nickname'
         {...register('displayName')}
       />
 
       <Select
         label='Роль аккаунта'
+        hint='Роль определяет стартовую страницу после входа.'
         options={roleOptions}
         error={formState.errors.role?.message}
         {...register('role')}
       />
 
-      <Button type='submit'>Войти в платформу</Button>
+      <Button type='submit' disabled={formState.isSubmitting}>
+        {formState.isSubmitting ? 'Вход...' : 'Войти в платформу'}
+      </Button>
     </form>
   );
 };

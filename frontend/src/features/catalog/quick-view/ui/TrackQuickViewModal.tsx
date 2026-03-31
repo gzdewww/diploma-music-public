@@ -1,17 +1,20 @@
 ﻿import { useMemo, useState } from 'react';
-import { FiMusic, FiPlay } from 'react-icons/fi';
-import { FaBookmark, FaHeart, FaRegBookmark, FaRegHeart } from 'react-icons/fa';
-import { Link } from 'react-router-dom';
+import { FiDisc, FiMusic, FiShoppingBag } from 'react-icons/fi';
+import { FaBookmark, FaPauseCircle, FaPlayCircle, FaRegBookmark, FaRegHeart, FaHeart } from 'react-icons/fa';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import { addCartItem } from '@/entities/cart/model/cart.slice';
+import type { LicenseType } from '@/entities/cart/model/cart.types';
 import { selectIsTrackFavorited, selectIsTrackLiked } from '@/entities/engagement/model/engagement.selectors';
 import { toggleFavorite, toggleLike } from '@/entities/engagement/model/engagement.slice';
 import { usePlayerController } from '@/entities/player/lib/usePlayerController';
-import type { LicenseType } from '@/entities/cart/model/cart.types';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import { AddToCartButton } from '@/features/cart/add-track/ui/AddToCartButton';
 import { cn } from '@/shared/lib/cn';
+import { getAlbumPath, getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import { Button } from '@/shared/ui/button/Button';
 import { Modal } from '@/shared/ui/modal/Modal';
+import { resolveLicensePrice } from '@/widgets/track-product/model/licenseComparison';
 
 interface TrackQuickViewModalProps {
   track: TrackSummary | null;
@@ -21,7 +24,8 @@ interface TrackQuickViewModalProps {
 export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps) => {
   const [license, setLicense] = useState<LicenseType>('BASIC');
   const dispatch = useAppDispatch();
-  const { playTrack } = usePlayerController();
+  const navigate = useNavigate();
+  const { playTrack, state, togglePlayback } = usePlayerController();
 
   const liked = useAppSelector(selectIsTrackLiked(track?.id ?? ''));
   const favorited = useAppSelector(selectIsTrackFavorited(track?.id ?? ''));
@@ -31,20 +35,38 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
       return 0;
     }
 
-    if (license === 'PREMIUM') {
-      return track.prices.premium;
-    }
-
-    if (license === 'EXCLUSIVE') {
-      return track.prices.exclusive;
-    }
-
-    return track.prices.basic;
+    return resolveLicensePrice(license, track.prices);
   }, [license, track]);
 
   if (!track) {
     return null;
   }
+
+  const isCurrentTrackPlaying = state.currentTrack?.id === track.id && state.status === 'playing';
+
+  const handlePlayToggle = () => {
+    if (state.currentTrack?.id === track.id) {
+      void togglePlayback();
+      return;
+    }
+
+    void playTrack(track, [track]);
+  };
+
+  const handleBuyNow = () => {
+    dispatch(
+      addCartItem({
+        trackId: track.id,
+        title: track.title,
+        producerDisplayName: track.producerDisplayName,
+        license,
+        price,
+      }),
+    );
+
+    onClose();
+    navigate('/checkout');
+  };
 
   return (
     <Modal isOpen={Boolean(track)} onClose={onClose} title='Быстрый просмотр'>
@@ -62,8 +84,16 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
         <div className='quick-view__content'>
           <div className='row row--between'>
             <div>
-              <h3>{track.title}</h3>
-              <div className='page__subtitle'>{track.producerDisplayName}</div>
+              <h3>
+                <Link className='quick-view__title-link' to={getTrackPath(track.id)} onClick={onClose}>
+                  {track.title}
+                </Link>
+              </h3>
+              <div className='page__subtitle'>
+                <Link className='quick-view__producer-link' to={getProducerPath(track.producerDisplayName)} onClick={onClose}>
+                  {track.producerDisplayName}
+                </Link>
+              </div>
             </div>
             <span className='badge'>от {track.prices.basic} ток.</span>
           </div>
@@ -72,7 +102,12 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
             <span className='track-meta-pill'>{track.genres.join(', ')}</span>
             <span className='track-meta-pill'>{track.bpm} BPM</span>
             <span className='track-meta-pill'>{track.key}</span>
-            <span className='track-meta-pill'>{track.tags.join(', ')}</span>
+            {track.album ? (
+              <Link className='track-meta-pill quick-view__album-pill' to={getAlbumPath(track.album)} onClick={onClose}>
+                <FiDisc aria-hidden='true' />
+                {track.album}
+              </Link>
+            ) : null}
           </div>
 
           <div className='row quick-view__actions'>
@@ -80,20 +115,27 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
               type='button'
               variant='primary'
               iconOnly
-              startIcon={<FiPlay aria-hidden='true' />}
-              aria-label='Прослушать'
-              onClick={() => void playTrack(track, [track])}
+              startIcon={isCurrentTrackPlaying ? <FaPauseCircle aria-hidden='true' /> : <FaPlayCircle aria-hidden='true' />}
+              aria-label={isCurrentTrackPlaying ? 'Пауза' : 'Play'}
+              onClick={handlePlayToggle}
             />
+
             <Button
               type='button'
               variant='ghost'
-              className={cn('button--toggle-text', 'button--toggle-like', 'button--like-counter', liked && 'is-active')}
+              className={cn(
+                'button--toggle-text',
+                'button--toggle-like',
+                'button--like-counter',
+                liked && 'is-active',
+              )}
               startIcon={liked ? <FaHeart aria-hidden='true' /> : <FaRegHeart aria-hidden='true' />}
               aria-label={liked ? 'Убрать лайк' : 'Поставить лайк'}
               onClick={() => dispatch(toggleLike(track.id))}
             >
               {track.likes + (liked ? 1 : 0)}
             </Button>
+
             <Button
               type='button'
               variant='ghost'
@@ -113,7 +155,7 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
                 className={`license-pill ${license === option ? 'license-pill--active' : ''}`}
                 onClick={() => setLicense(option)}
               >
-                {option} • {option === 'BASIC' ? track.prices.basic : option === 'PREMIUM' ? track.prices.premium : track.prices.exclusive} ток.
+                {option} • {resolveLicensePrice(option, track.prices)} ток.
               </button>
             ))}
           </div>
@@ -125,9 +167,14 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
 
           <div className='row'>
             <AddToCartButton track={track} license={license} />
-            <Link className='button button--ghost' to={`/tracks/${track.id}`} onClick={onClose}>
+
+            <Button type='button' startIcon={<FiShoppingBag aria-hidden='true' />} onClick={handleBuyNow}>
+              Купить сейчас
+            </Button>
+
+            <Link className='button button--ghost' to={getTrackPath(track.id)} onClick={onClose}>
               <span className='button__content'>
-                <span className='button__label'>Открыть страницу трека</span>
+                <span className='button__label'>Страница трека</span>
               </span>
             </Link>
           </div>

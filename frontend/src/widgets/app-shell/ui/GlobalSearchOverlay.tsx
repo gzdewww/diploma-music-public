@@ -12,19 +12,25 @@ interface GlobalSearchOverlayProps {
 
 export const GlobalSearchOverlay = ({ isOpen, onClose }: GlobalSearchOverlayProps) => {
   const [query, setQuery] = useState('');
+
   const resultsQuery = useGetCatalogTracksQuery(
     { page: 1, pageSize: 8, q: query, sort: 'popular' },
     { skip: !isOpen || query.trim().length < 2 },
   );
 
-  const hasResults = useMemo(() => (resultsQuery.data?.items.length ?? 0) > 0, [resultsQuery.data?.items.length]);
+  const hasResults = useMemo(
+    () => (resultsQuery.data?.items.length ?? 0) > 0,
+    [resultsQuery.data?.items.length],
+  );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title='Глобальный поиск'>
+    <Modal isOpen={isOpen} onClose={() => { setQuery(''); onClose(); }} title='Глобальный поиск'>
       <div className='grid'>
         <Input
           autoFocus
-          placeholder='Поиск треков, тегов, продюсеров'
+          label='Live search'
+          placeholder='Треки, теги, продюсеры'
+          hint='Минимум 2 символа.'
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -39,10 +45,17 @@ export const GlobalSearchOverlay = ({ isOpen, onClose }: GlobalSearchOverlayProp
         {hasResults ? (
           <div className='search-results'>
             {resultsQuery.data?.items.map((track) => (
-              <Link key={track.id} className='search-result' to={`/tracks/${track.id}`} onClick={onClose}>
+              <Link
+                key={track.id}
+                className='search-result'
+                to={`/tracks/${track.id}`}
+                onClick={() => { setQuery(''); onClose(); }}
+              >
                 <div>
                   <strong>{track.title}</strong>
-                  <div className='page__subtitle'>{track.producerDisplayName}</div>
+                  <div className='page__subtitle'>
+                    {track.producerDisplayName} • {track.bpm} BPM
+                  </div>
                 </div>
                 <span>{track.prices.basic} ток.</span>
               </Link>
@@ -54,13 +67,20 @@ export const GlobalSearchOverlay = ({ isOpen, onClose }: GlobalSearchOverlayProp
           <p className='page__subtitle'>Совпадения не найдены.</p>
         ) : null}
 
-        <Link className='button button--ghost' to={`/catalog?q=${encodeURIComponent(query)}`} onClick={onClose}>
+        <Link
+          className='button button--ghost'
+          to={`/catalog?q=${encodeURIComponent(query)}`}
+          onClick={() => { setQuery(''); onClose(); }}
+        >
           <span className='button__content'>
-            <span className='button__icon'><FiSearch aria-hidden='true' /></span>
-            <span className='button__label'>Открыть каталог поиска</span>
+            <span className='button__icon'>
+              <FiSearch aria-hidden='true' />
+            </span>
+            <span className='button__label'>Открыть полный каталог</span>
           </span>
         </Link>
       </div>
     </Modal>
   );
 };
+
