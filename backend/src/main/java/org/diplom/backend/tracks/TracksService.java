@@ -27,6 +27,7 @@ public class TracksService {
         entity.setId(UUID.randomUUID().toString());
         entity.setTitle(req.title());
         entity.setProducerDisplayName("producer.placeholder");
+        entity.setProducerId(req.producerId());
         entity.setGenres(String.join(",", req.genres()));
         entity.setBpm(req.bpm());
         entity.setKey(req.key());
@@ -57,6 +58,7 @@ public class TracksService {
             entity.getId(),
             entity.getTitle(),
             entity.getProducerDisplayName(),
+            entity.getProducerId(),
             split(entity.getGenres()),
             entity.getBpm(),
             entity.getKey(),

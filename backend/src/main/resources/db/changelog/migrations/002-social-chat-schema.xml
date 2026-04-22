@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="002-social-chat-schema" author="codex">
+        <sql><![CDATA[
+            alter table if exists tracks add column if not exists producer_id varchar(64);
+
+            create table if not exists likes (
+              id varchar(64) primary key,
+              track_id varchar(64) not null,
+              user_id varchar(64) not null,
+              created_at timestamptz not null,
+              unique (track_id, user_id)
+            );
+
+            create table if not exists favorites (
+              id varchar(64) primary key,
+              user_id varchar(64) not null,
+              track_id varchar(64) not null,
+              created_at timestamptz not null,
+              unique (user_id, track_id)
+            );
+
+            create table if not exists messages (
+              id varchar(64) primary key,
+              chat_id varchar(130) not null,
+              sender_id varchar(64) not null,
+              recipient_id varchar(64) not null,
+              content text not null,
+              created_at timestamptz not null
+            );
+
+            create index if not exists idx_messages_chat_id_created_at on messages (chat_id, created_at);
+            create index if not exists idx_comments_track_id_created_at on comments (track_id, created_at);
+            create index if not exists idx_subscriptions_buyer_id on subscriptions (buyer_id);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

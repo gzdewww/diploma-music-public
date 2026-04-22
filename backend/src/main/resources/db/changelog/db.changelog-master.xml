@@ -5,4 +5,5 @@
                    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
 
     <include file="db/changelog/migrations/001-initial-marketplace-schema.xml"/>
+    <include file="db/changelog/migrations/002-social-chat-schema.xml"/>
 </databaseChangeLog>
