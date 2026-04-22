@@ -1,9 +1,13 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@/app/providers/store/hooks';
 import { getRoleDestination } from '@/app/providers/router/roleDestinations';
+import {
+  useLazyBeginOAuthLoginQuery,
+  useLocalLoginMutation,
+} from '@/entities/session/api/session.api';
 import { setSession } from '@/entities/session/model/session.slice';
 import type { AppRole } from '@/entities/session/model/session.types';
 import { env } from '@/shared/config/env';
@@ -12,7 +16,7 @@ import { Input } from '@/shared/ui/input/Input';
 
 const signInSchema = z.object({
   email: z.string().email('Нужен корректный email'),
-  displayName: z.string().min(2, 'Минимум 2 символа'),
+  password: z.string().min(8, 'Минимум 8 символов'),
 });
 
 type SignInFormValues = z.infer<typeof signInSchema>;
@@ -32,37 +36,21 @@ const createSessionPayload = (payload: { email: string; displayName: string; rol
 });
 
 const demoRoleOptions: Array<{ role: AppRole; label: string; email: string; displayName: string }> = [
-  {
-    role: 'BUYER',
-    label: 'Demo: Покупатель',
-    email: 'buyer.demo@local.test',
-    displayName: 'buyer.demo',
-  },
-  {
-    role: 'MODERATOR',
-    label: 'Demo: Модератор',
-    email: 'moderator.demo@local.test',
-    displayName: 'moderator.demo',
-  },
-  {
-    role: 'ADMIN',
-    label: 'Demo: Админ',
-    email: 'admin.demo@local.test',
-    displayName: 'admin.demo',
-  },
+  { role: 'BUYER', label: 'Demo: Покупатель', email: 'buyer.demo@local.test', displayName: 'buyer.demo' },
+  { role: 'MODERATOR', label: 'Demo: Модератор', email: 'moderator.demo@local.test', displayName: 'moderator.demo' },
+  { role: 'ADMIN', label: 'Demo: Админ', email: 'admin.demo@local.test', displayName: 'admin.demo' },
 ];
 
 export const SignInForm = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const [localLogin, { isLoading: isLocalLoginLoading }] = useLocalLoginMutation();
+  const [requestOAuth, { isFetching: isOauthLoading }] = useLazyBeginOAuthLoginQuery();
 
   const { handleSubmit, register, formState } = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: {
-      email: '',
-      displayName: '',
-    },
+    defaultValues: { email: '', password: '' },
   });
 
   const proceedToRoleDestination = (role: AppRole) => {
@@ -71,34 +59,26 @@ export const SignInForm = () => {
     navigate(targetPath, { replace: true });
   };
 
-  const onSubmit = (values: SignInFormValues) => {
-    const role: AppRole = 'PRODUCER';
+  const onSubmit = async (values: SignInFormValues) => {
+    if (env.useLocalData) {
+      const role: AppRole = 'PRODUCER';
+      dispatch(setSession(createSessionPayload({ email: values.email, displayName: values.email.split('@')[0], role })));
+      proceedToRoleDestination(role);
+      return;
+    }
 
-    dispatch(
-      setSession(
-        createSessionPayload({
-          email: values.email,
-          displayName: values.displayName,
-          role,
-        }),
-      ),
-    );
-
-    proceedToRoleDestination(role);
+    const session = await localLogin(values).unwrap();
+    proceedToRoleDestination(session.role);
   };
 
   const handleDemoRoleSignIn = (role: AppRole, email: string, displayName: string) => {
-    dispatch(
-      setSession(
-        createSessionPayload({
-          email,
-          displayName,
-          role,
-        }),
-      ),
-    );
-
+    dispatch(setSession(createSessionPayload({ email, displayName, role })));
     proceedToRoleDestination(role);
+  };
+
+  const handleOAuthClick = async (provider: 'google' | 'vk') => {
+    const response = await requestOAuth(provider).unwrap();
+    window.location.href = response;
   };
 
   return (
@@ -107,40 +87,44 @@ export const SignInForm = () => {
         <Input
           label='Email'
           placeholder='producer@mail.com'
-          hint='Обычный вход создаёт сессию пользователя с ролью Producer по требованиям продукта.'
+          hint='В production используется backend-flow и проверка сессии через API.'
           error={formState.errors.email?.message}
           autoComplete='email'
           {...register('email')}
         />
 
         <Input
-          label='Display name'
-          placeholder='fortuunn5'
-          hint='Имя отображается в каталоге, карточках треков и в личном workspace.'
-          error={formState.errors.displayName?.message}
-          autoComplete='nickname'
-          {...register('displayName')}
+          label='Пароль'
+          placeholder='********'
+          error={formState.errors.password?.message}
+          autoComplete='current-password'
+          type='password'
+          {...register('password')}
         />
 
-        <Button type='submit' disabled={formState.isSubmitting}>
-          {formState.isSubmitting ? 'Вход...' : 'Войти как продюсер'}
+        <Button type='submit' disabled={formState.isSubmitting || isLocalLoginLoading}>
+          {formState.isSubmitting || isLocalLoginLoading ? 'Вход...' : 'Войти'}
         </Button>
+
+        {!env.useLocalData ? (
+          <div className='row'>
+            <Button type='button' variant='ghost' onClick={() => handleOAuthClick('google')} disabled={isOauthLoading}>
+              Войти через Google
+            </Button>
+            <Button type='button' variant='ghost' onClick={() => handleOAuthClick('vk')} disabled={isOauthLoading}>
+              Войти через VK
+            </Button>
+          </div>
+        ) : null}
       </form>
 
       {env.useLocalData ? (
         <section className='panel grid'>
-          <h2 className='page-section__title page-section__title--compact'>Demo boundary: staff access</h2>
-          <p className='page__subtitle'>
-            Этот блок доступен только в mock/local режиме и не является частью обычной регистрации.
-          </p>
+          <h2 className='page-section__title page-section__title--compact'>Demo режим: staff access</h2>
+          <p className='page__subtitle'>Mock-вход изолирован в demo-режиме и не используется в production.</p>
           <div className='row'>
             {demoRoleOptions.map((option) => (
-              <Button
-                key={option.role}
-                type='button'
-                variant='ghost'
-                onClick={() => handleDemoRoleSignIn(option.role, option.email, option.displayName)}
-              >
+              <Button key={option.role} type='button' variant='ghost' onClick={() => handleDemoRoleSignIn(option.role, option.email, option.displayName)}>
                 {option.label}
               </Button>
             ))}
@@ -150,4 +134,3 @@ export const SignInForm = () => {
     </>
   );
 };
-

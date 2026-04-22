@@ -14,7 +14,7 @@ import { selectUnreadMessagesTotal } from '@/entities/message/model/message.sele
 import { selectUnreadNotificationCount } from '@/entities/notification/model/notification.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import type { AppRole } from '@/entities/session/model/session.types';
-import { clearSession } from '@/entities/session/model/session.slice';
+import { useLogoutMutation } from '@/entities/session/api/session.api';
 import { selectSessionUserProfile } from '@/entities/user/model/userProfile.selectors';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button/Button';
@@ -48,6 +48,7 @@ export const AppHeader = () => {
   const cartTotal = useAppSelector(selectCartTotal);
   const unreadNotifications = useAppSelector(selectUnreadNotificationCount);
   const unreadMessages = useAppSelector(selectUnreadMessagesTotal(user?.id ?? ''));
+  const [logout] = useLogoutMutation();
 
   const workspaceEntry = getHeaderWorkspaceEntry(user?.role);
   const roleLabel = user ? accountRoleLabel[user.role] : '';
@@ -176,7 +177,7 @@ export const AppHeader = () => {
                   type='button'
                   variant='ghost'
                   startIcon={<FiLogOut aria-hidden='true' />}
-                  onClick={() => dispatch(clearSession())}
+                  onClick={() => { void logout(); }}
                 >
                   Выйти
                 </Button>

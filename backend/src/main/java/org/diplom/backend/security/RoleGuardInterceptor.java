@@ -2,17 +2,19 @@ package org.diplom.backend.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 @Component
 public class RoleGuardInterceptor implements HandlerInterceptor {
-
-    private static final String ROLE_HEADER = "X-Role";
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -27,25 +29,27 @@ public class RoleGuardInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Authentication is required");
+            return false;
+        }
+
         Set<AppRole> allowed = Arrays.stream(methodRoles != null ? methodRoles.value() : classRoles.value())
             .collect(Collectors.toSet());
 
-        String rawRole = request.getHeader(ROLE_HEADER);
-        if (rawRole == null || rawRole.isBlank()) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Missing X-Role header");
+        boolean hasAllowed = authentication.getAuthorities().stream()
+            .map((authority) -> authority.getAuthority())
+            .filter((value) -> value.startsWith("ROLE_"))
+            .map((value) -> value.substring("ROLE_".length()))
+            .map(AppRole::valueOf)
+            .anyMatch(allowed::contains);
+
+        if (!hasAllowed) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied");
             return false;
         }
 
-        try {
-            AppRole role = AppRole.valueOf(rawRole.trim().toUpperCase());
-            if (!allowed.contains(role)) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied for role " + role);
-                return false;
-            }
-            return true;
-        } catch (IllegalArgumentException ex) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown role: " + rawRole);
-            return false;
-        }
+        return true;
     }
 }
