@@ -9,7 +9,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "purchase_orders")
 class OrderEntity {
     @Id public String id;
     public String buyerId;
@@ -18,8 +18,8 @@ class OrderEntity {
     public String status;
 }
 
-interface PurchaseOrderRepository extends JpaRepository<PurchaseOrderEntity, String> {
-    List<PurchaseOrderEntity> findByBuyerIdOrderByCreatedAtDesc(String buyerId);
+interface OrderRepository extends JpaRepository<OrderEntity, String> {
+    List<OrderEntity> findByBuyerIdOrderByCreatedAtDesc(String buyerId);
 }
 
 record CheckoutItemRequest(

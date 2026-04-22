@@ -22,13 +22,13 @@ public class OrdersController {
 
     @PostMapping("/checkout")
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
-    public ApiResponse<PurchaseOrderDto> checkout(@RequestBody CheckoutRequest request) {
+    public ApiResponse<OrderDto> checkout(@RequestBody CheckoutRequest request) {
         return new ApiResponse<>(service.checkout(request));
     }
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN, AppRole.MODERATOR})
-    public ApiResponse<List<PurchaseOrderDto>> byBuyer(@RequestParam String buyerId) {
+    public ApiResponse<List<OrderDto>> byBuyer(@RequestParam String buyerId) {
         return new ApiResponse<>(service.byBuyer(buyerId));
     }
 }
