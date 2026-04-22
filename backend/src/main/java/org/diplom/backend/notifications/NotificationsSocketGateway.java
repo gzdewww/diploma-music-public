@@ -1,8 +1,6 @@
 package org.diplom.backend.notifications;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +8,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.diplom.backend.auth.SessionPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
 import org.springframework.security.core.Authentication;
@@ -24,6 +24,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 @org.springframework.stereotype.Component
 class NotificationsSocketGateway extends TextWebSocketHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationsSocketGateway.class);
 
     private final ObjectMapper objectMapper;
     private final Map<String, List<WebSocketSession>> sessionsByUserId = new ConcurrentHashMap<>();
@@ -76,8 +78,8 @@ class NotificationsSocketGateway extends TextWebSocketHandler {
                     session.sendMessage(new TextMessage(payload));
                 }
             }
-        } catch (JsonProcessingException ignored) {
-        } catch (IOException ignored) {
+        } catch (Exception exception) {
+            log.warn("Failed to push notification {}", notification.id(), exception);
         }
     }
 
