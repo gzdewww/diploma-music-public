@@ -42,6 +42,7 @@ const demoRoleOptions: Array<{ role: AppRole; label: string; email: string; disp
 ];
 
 export const SignInForm = () => {
+  const isMockMode = env.useLocalData && import.meta.env.DEV;
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -60,7 +61,7 @@ export const SignInForm = () => {
   };
 
   const onSubmit = async (values: SignInFormValues) => {
-    if (env.useLocalData) {
+    if (isMockMode) {
       const role: AppRole = 'PRODUCER';
       dispatch(setSession(createSessionPayload({ email: values.email, displayName: values.email.split('@')[0], role })));
       proceedToRoleDestination(role);
@@ -107,7 +108,7 @@ export const SignInForm = () => {
           {formState.isSubmitting || isLocalLoginLoading ? 'Вход...' : 'Войти'}
         </Button>
 
-        {!env.useLocalData ? (
+        {!isMockMode ? (
           <div className='row'>
             <Button type='button' variant='ghost' onClick={() => handleOAuthClick('google')} disabled={isOauthLoading}>
               Войти через Google
@@ -119,7 +120,7 @@ export const SignInForm = () => {
         ) : null}
       </form>
 
-      {env.useLocalData ? (
+      {isMockMode ? (
         <section className='panel grid'>
           <h2 className='page-section__title page-section__title--compact'>Demo режим: staff access</h2>
           <p className='page__subtitle'>Mock-вход изолирован в demo-режиме и не используется в production.</p>

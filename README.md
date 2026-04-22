@@ -1,5 +1,18 @@
 # Функциональные требования к веб-платформе АИС управления музыкальными композициями
 
+## Frontend env (обязательно)
+
+Для production-сборки фронтенда необходимо явно задать переменные окружения:
+
+- `VITE_API_URL` — базовый URL backend API (например, `https://api.example.com`).
+- `VITE_USE_LOCAL_DATA` — переключатель mock-режима (`false` для production).
+
+Mock-ветки в UI и session API активируются только при одновременном выполнении условий:
+`VITE_USE_LOCAL_DATA=true` и `import.meta.env.DEV=true`.
+
+Пример production-конфига находится в `frontend/.env.production.example`.
+
+
 <details>
 <summary><strong>1. Аутентификация и авторизация (Auth)</strong></summary>
 

@@ -25,7 +25,7 @@ export const sessionApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     fetchSession: builder.query<SessionUser | null, void>({
       async queryFn(_arg, api, _extra, fetchWithBQ) {
-        if (env.useLocalData) {
+        if (env.useLocalData && import.meta.env.DEV) {
           return { data: null };
         }
 
