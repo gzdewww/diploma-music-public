@@ -4,7 +4,7 @@
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
 
-    <changeSet id="005-license-record-assets" author="codex">
+    <changeSet id="006-license-record-assets" author="codex">
         <sql><![CDATA[
             alter table licenses add column if not exists buyer_display_name varchar(160);
             alter table licenses add column if not exists producer_display_name varchar(160);
