@@ -6,7 +6,7 @@ export const SessionBootstrap = () => {
   const { refetch } = useFetchSessionQuery();
 
   useEffect(() => {
-    if (!env.useLocalData) {
+    if (!(env.useLocalData && import.meta.env.DEV)) {
       void refetch();
     }
   }, [refetch]);
