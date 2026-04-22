@@ -17,7 +17,9 @@ public class TrackDtos {
         String previewUrl,
         Prices prices,
         String lifecycleStatus,
-        String createdAt
+        String createdAt,
+        Long likesCount,
+        Long purchasesCount
     ) {}
 
     public record Prices(BigDecimal basic, BigDecimal premium, BigDecimal exclusive) {}

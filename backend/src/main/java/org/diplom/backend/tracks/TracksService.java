@@ -3,17 +3,22 @@ package org.diplom.backend.tracks;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
 public class TracksService {
 
     private final TrackRepository trackRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public TracksService(TrackRepository trackRepository) {
+    public TracksService(TrackRepository trackRepository, JdbcTemplate jdbcTemplate) {
         this.trackRepository = trackRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     public TrackDtos.CatalogPage getCatalog(
@@ -40,6 +45,7 @@ public class TracksService {
         OffsetDateTime periodBoundary = periodDays != null && periodDays > 0
             ? OffsetDateTime.now().minusDays(periodDays)
             : null;
+        Map<String, TrackPopularityMetrics> popularityMetricsByTrackId = resolvePopularityMetricsByTrackId();
 
         List<TrackEntity> sorted = trackRepository.findAll().stream()
             .filter(t -> containsIgnoreCase(t.getTitle(), q))
@@ -53,14 +59,16 @@ public class TracksService {
             .filter(t -> uploadedFromBoundary == null || (t.getCreatedAt() != null && !t.getCreatedAt().isBefore(uploadedFromBoundary)))
             .filter(t -> uploadedToBoundary == null || (t.getCreatedAt() != null && !t.getCreatedAt().isAfter(uploadedToBoundary)))
             .filter(t -> periodBoundary == null || (t.getCreatedAt() != null && !t.getCreatedAt().isBefore(periodBoundary)))
-            .sorted(resolveSort(sort))
+            .sorted(resolveSort(sort, popularityMetricsByTrackId))
             .toList();
 
         int from = (safePage - 1) * safePageSize;
         int to = Math.min(from + safePageSize, sorted.size());
         List<TrackDtos.TrackSummary> items = from >= sorted.size()
             ? List.of()
-            : sorted.subList(from, to).stream().map(this::toSummary).toList();
+            : sorted.subList(from, to).stream()
+                .map(track -> toSummary(track, popularityMetricsByTrackId))
+                .toList();
 
         return new TrackDtos.CatalogPage(items, safePage, safePageSize, (long) sorted.size());
     }
@@ -82,21 +90,25 @@ public class TracksService {
         entity.setLifecycleStatus(Boolean.TRUE.equals(req.publishNow()) ? "PUBLISHED" : "DRAFT");
         entity.setCreatedAt(OffsetDateTime.now());
         trackRepository.save(entity);
-        return toSummary(entity);
+        return toSummary(entity, resolvePopularityMetricsByTrackId());
     }
 
     public TrackDtos.TrackSummary getById(String id) {
-        return trackRepository.findById(id).map(this::toSummary).orElseThrow();
+        Map<String, TrackPopularityMetrics> popularityMetricsByTrackId = resolvePopularityMetricsByTrackId();
+        return trackRepository.findById(id)
+            .map(track -> toSummary(track, popularityMetricsByTrackId))
+            .orElseThrow();
     }
 
     public TrackDtos.TrackSummary updateLifecycle(String id, String lifecycleStatus) {
         TrackEntity entity = trackRepository.findById(id).orElseThrow();
         entity.setLifecycleStatus(lifecycleStatus);
         trackRepository.save(entity);
-        return toSummary(entity);
+        return toSummary(entity, resolvePopularityMetricsByTrackId());
     }
 
-    private TrackDtos.TrackSummary toSummary(TrackEntity entity) {
+    private TrackDtos.TrackSummary toSummary(TrackEntity entity, Map<String, TrackPopularityMetrics> popularityMetricsByTrackId) {
+        TrackPopularityMetrics metrics = popularityMetricsByTrackId.getOrDefault(entity.getId(), TrackPopularityMetrics.EMPTY);
         return new TrackDtos.TrackSummary(
             entity.getId(),
             entity.getTitle(),
@@ -109,7 +121,9 @@ public class TracksService {
             entity.getPreviewUrl(),
             new TrackDtos.Prices(entity.getBasicPrice(), entity.getPremiumPrice(), entity.getExclusivePrice()),
             entity.getLifecycleStatus(),
-            entity.getCreatedAt().toString()
+            entity.getCreatedAt().toString(),
+            metrics.likesCount(),
+            metrics.purchasesCount()
         );
     }
 
@@ -151,7 +165,7 @@ public class TracksService {
         return OffsetDateTime.parse(value + "T23:59:59.999Z");
     }
 
-    private Comparator<TrackEntity> resolveSort(String sort) {
+    private Comparator<TrackEntity> resolveSort(String sort, Map<String, TrackPopularityMetrics> popularityMetricsByTrackId) {
         if ("price_asc".equals(sort)) {
             return Comparator.comparing(TrackEntity::getBasicPrice, Comparator.nullsLast(Comparator.naturalOrder()));
         }
@@ -159,9 +173,59 @@ public class TracksService {
             return Comparator.comparing(TrackEntity::getBasicPrice, Comparator.nullsLast(Comparator.reverseOrder()));
         }
         if ("popular".equals(sort)) {
-            return Comparator.comparing(TrackEntity::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+            return Comparator
+                .comparingLong((TrackEntity track) -> metricFor(track.getId(), popularityMetricsByTrackId).purchasesCount())
+                .reversed()
+                .thenComparing(
+                    Comparator.comparingLong(
+                        (TrackEntity track) -> metricFor(track.getId(), popularityMetricsByTrackId).likesCount()
+                    ).reversed()
+                )
+                .thenComparing(TrackEntity::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(TrackEntity::getId, Comparator.nullsLast(Comparator.reverseOrder()));
         }
         return Comparator.comparing(TrackEntity::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()));
+    }
+
+    private Map<String, TrackPopularityMetrics> resolvePopularityMetricsByTrackId() {
+        Map<String, TrackPopularityMetrics> metrics = new HashMap<>();
+
+        jdbcTemplate.query(
+            """
+            select l.track_id as trackId, cast(count(*) as bigint) as likesCount
+            from likes l
+            group by l.track_id
+            """,
+            rs -> {
+                String trackId = rs.getString("trackId");
+                long likesCount = rs.getLong("likesCount");
+                TrackPopularityMetrics existing = metrics.getOrDefault(trackId, TrackPopularityMetrics.EMPTY);
+                metrics.put(trackId, new TrackPopularityMetrics(existing.purchasesCount(), likesCount));
+            }
+        );
+
+        jdbcTemplate.query(
+            """
+            select l.track_id as trackId, cast(count(*) as bigint) as purchasesCount
+            from licenses l
+            group by l.track_id
+            """,
+            rs -> {
+                String trackId = rs.getString("trackId");
+                long purchasesCount = rs.getLong("purchasesCount");
+                TrackPopularityMetrics existing = metrics.getOrDefault(trackId, TrackPopularityMetrics.EMPTY);
+                metrics.put(trackId, new TrackPopularityMetrics(purchasesCount, existing.likesCount()));
+            }
+        );
+
+        return metrics;
+    }
+
+    private TrackPopularityMetrics metricFor(String trackId, Map<String, TrackPopularityMetrics> popularityMetricsByTrackId) {
+        return popularityMetricsByTrackId.getOrDefault(trackId, TrackPopularityMetrics.EMPTY);
+    }
+
+    private record TrackPopularityMetrics(long purchasesCount, long likesCount) {
+        private static final TrackPopularityMetrics EMPTY = new TrackPopularityMetrics(0L, 0L);
     }
 }
