@@ -3,15 +3,16 @@ package org.diplom.backend.notifications;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.net.URI;
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.diplom.backend.auth.SessionPrincipal;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.lang.NonNull;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHandler;
@@ -20,7 +21,6 @@ import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
-import org.springframework.web.util.UriComponentsBuilder;
 
 @org.springframework.stereotype.Component
 class NotificationsSocketGateway extends TextWebSocketHandler {
@@ -34,9 +34,10 @@ class NotificationsSocketGateway extends TextWebSocketHandler {
     }
 
     @Override
-    public void afterConnectionEstablished(@NonNull WebSocketSession session) {
-        String userId = resolveUserId(session.getHandshakeHeaders().getFirst("X-User-Id"), session.getUri());
+    public void afterConnectionEstablished(@NonNull WebSocketSession session) throws Exception {
+        String userId = resolveUserId(session.getPrincipal());
         if (userId == null || userId.isBlank()) {
+            session.close(CloseStatus.POLICY_VIOLATION);
             return;
         }
 
@@ -80,16 +81,15 @@ class NotificationsSocketGateway extends TextWebSocketHandler {
         }
     }
 
-    private String resolveUserId(String headerUserId, URI uri) {
-        if (headerUserId != null && !headerUserId.isBlank()) {
-            return headerUserId;
+    private String resolveUserId(Principal principal) {
+        if (principal instanceof Authentication authentication) {
+            Object authPrincipal = authentication.getPrincipal();
+            if (authPrincipal instanceof SessionPrincipal sessionPrincipal) {
+                return sessionPrincipal.getId().toString();
+            }
         }
 
-        if (uri == null) {
-            return null;
-        }
-
-        return UriComponentsBuilder.fromUri(uri).build().getQueryParams().getFirst("userId");
+        return null;
     }
 }
 

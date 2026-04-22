@@ -134,7 +134,7 @@ export const AppShell = () => {
     }
 
     const wsBase = env.apiBaseUrl.replace(/^http/, 'ws');
-    const socket = new WebSocket(`${wsBase}/ws/notifications?userId=${sessionUser.id}`);
+    const socket = new WebSocket(`${wsBase}/ws/notifications`);
 
     socket.onopen = () => {
       dispatch(setNotificationsTransportMode('WEBSOCKET_CONNECTED'));
@@ -215,4 +215,3 @@ export const AppShell = () => {
     </div>
   );
 };
-
