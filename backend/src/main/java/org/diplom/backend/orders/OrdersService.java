@@ -1,24 +1,53 @@
 package org.diplom.backend.orders;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.time.OffsetDateTime;
+import org.diplom.backend.payouts.ProducerBalanceService;
+import org.diplom.backend.transactions.LedgerService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class OrdersService {
+    private static final String LICENSE_TYPE_EXCLUSIVE = "EXCLUSIVE";
+    private static final String TRACK_LIFECYCLE_HIDDEN = "HIDDEN";
+
     private final OrderRepository repository;
     private final JdbcTemplate jdbcTemplate;
+    private final LedgerService ledgerService;
+    private final ProducerBalanceService producerBalanceService;
+    private final BigDecimal producerCommissionRate;
 
-    public OrdersService(OrderRepository repository, JdbcTemplate jdbcTemplate) {
+    public OrdersService(
+        OrderRepository repository,
+        JdbcTemplate jdbcTemplate,
+        LedgerService ledgerService,
+        ProducerBalanceService producerBalanceService,
+        @Value("${orders.checkout.producer-commission-rate:0.15}") BigDecimal producerCommissionRate
+    ) {
         this.repository = repository;
         this.jdbcTemplate = jdbcTemplate;
+        this.ledgerService = ledgerService;
+        this.producerBalanceService = producerBalanceService;
+        this.producerCommissionRate = producerCommissionRate;
     }
 
     @Transactional
     public OrderDto checkout(CheckoutRequest request) {
+        List<CheckoutItemRequest> items = request.items() == null ? List.of() : request.items();
+        BigDecimal buyerAvailableBalance = resolveAvailableBalance(request.buyerId());
+        if (buyerAvailableBalance.compareTo(request.total()) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Insufficient buyer balance");
+        }
+
         OrderEntity e = new OrderEntity();
         e.id = UUID.randomUUID().toString();
         e.buyerId = request.buyerId();
@@ -27,8 +56,14 @@ public class OrdersService {
         e.status = "COMPLETED";
         repository.save(e);
 
-        List<CheckoutItemRequest> items = request.items() == null ? List.of() : request.items();
+        ledgerService.checkoutDebit(request.buyerId(), request.total(), e.id, "Checkout payment");
+
         for (CheckoutItemRequest item : items) {
+            String producerId = resolveProducerId(item.trackId());
+            BigDecimal producerPayout = item.price()
+                .multiply(BigDecimal.ONE.subtract(producerCommissionRate))
+                .setScale(2, RoundingMode.HALF_UP);
+
             jdbcTemplate.update(
                 """
                 insert into licenses (
@@ -48,6 +83,17 @@ public class OrdersService {
                 item.trackTitle(),
                 String.join("\n", item.rights() == null ? List.of() : item.rights())
             );
+
+            ledgerService.checkoutCredit(producerId, producerPayout, e.id, "Checkout revenue");
+            producerBalanceService.creditRevenue(producerId, producerPayout);
+
+            if (LICENSE_TYPE_EXCLUSIVE.equalsIgnoreCase(item.licenseType())) {
+                jdbcTemplate.update(
+                    "update tracks set lifecycle_status = ? where id = ?",
+                    TRACK_LIFECYCLE_HIDDEN,
+                    item.trackId()
+                );
+            }
         }
 
         return new OrderDto(e.id, e.buyerId, e.total, e.createdAt.toString(), e.status);
@@ -57,5 +103,40 @@ public class OrdersService {
         return repository.findByBuyerIdOrderByCreatedAtDesc(buyerId).stream()
             .map(o -> new OrderDto(o.id, o.buyerId, o.total, o.createdAt.toString(), o.status))
             .toList();
+    }
+
+    private BigDecimal resolveAvailableBalance(String buyerId) {
+        BigDecimal resolved = jdbcTemplate.queryForObject(
+            """
+            select coalesce(sum(
+                case when direction = 'CREDIT' then amount
+                     when direction = 'DEBIT' then -amount
+                     else 0
+                end
+            ), 0)
+            from ledger_transactions
+            where user_id = ? and status = 'COMPLETED'
+            """,
+            BigDecimal.class,
+            buyerId
+        );
+        return resolved == null ? BigDecimal.ZERO : resolved;
+    }
+
+    private String resolveProducerId(String trackId) {
+        String producerId;
+        try {
+            producerId = jdbcTemplate.queryForObject(
+                "select producer_id from tracks where id = ?",
+                String.class,
+                trackId
+            );
+        } catch (EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Track not found: " + trackId);
+        }
+        if (producerId == null || producerId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Track producer is not defined");
+        }
+        return producerId;
     }
 }
