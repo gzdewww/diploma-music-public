@@ -2,6 +2,7 @@ package org.diplom.backend.auth;
 
 import jakarta.validation.Valid;
 import org.diplom.backend.common.ApiResponse;
+import org.diplom.backend.notifications.NotificationsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -14,16 +15,25 @@ public class AuthController {
 
     private final AuthUserService authUserService;
     private final SessionTokenService sessionTokenService;
+    private final NotificationsService notificationsService;
 
-    public AuthController(AuthUserService authUserService, SessionTokenService sessionTokenService) {
+    public AuthController(AuthUserService authUserService, SessionTokenService sessionTokenService, NotificationsService notificationsService) {
         this.authUserService = authUserService;
         this.sessionTokenService = sessionTokenService;
+        this.notificationsService = notificationsService;
     }
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody AuthDtos.LocalRegisterRequest request) {
         try {
             AuthUser user = authUserService.registerLocal(request);
+            notificationsService.createAndDispatch(
+                user.getId().toString(),
+                "REGISTRATION",
+                "Регистрация завершена",
+                "Добро пожаловать в Diploma Music. Ваш аккаунт успешно создан.",
+                "/profile"
+            );
             return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>(user.getId().toString()));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());

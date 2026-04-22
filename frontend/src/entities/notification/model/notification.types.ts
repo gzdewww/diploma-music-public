@@ -5,10 +5,13 @@
   | 'PURCHASE'
   | 'REPORT'
   | 'MESSAGE'
+  | 'PAYOUT'
+  | 'REGISTRATION'
   | 'SYSTEM';
 
 export interface AppNotification {
   id: string;
+  userId?: string;
   createdAt: string;
   type: NotificationType;
   title: string;
@@ -17,7 +20,7 @@ export interface AppNotification {
   actionLabel?: string;
   relatedEntityId?: string;
   isRead: boolean;
-  source: 'LOCAL_EVENT' | 'REALTIME_BOUNDARY';
+  source: 'LOCAL_EVENT' | 'REALTIME_BOUNDARY' | 'SERVER_PUSH' | 'SERVER_SNAPSHOT';
 }
 
 export interface CreateNotificationPayload {
@@ -33,6 +36,6 @@ export interface CreateNotificationPayload {
 
 export interface NotificationsState {
   items: AppNotification[];
-  transportMode: 'LOCAL_DEMO' | 'REALTIME_READY';
+  transportMode: 'LOCAL_DEMO' | 'REALTIME_READY' | 'WEBSOCKET_CONNECTED' | 'WEBSOCKET_OFFLINE';
   lastEventAt: string | null;
 }
