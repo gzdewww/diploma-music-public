@@ -10,6 +10,9 @@ import lombok.ToString;
 public class NotificationVo {
     private String toEmail;
     private String toName;
-    private String text;
+    private String type;
+    private String title;
+    private String description;
+    private String actionPath;
+    private String createdAt;
 }
-
