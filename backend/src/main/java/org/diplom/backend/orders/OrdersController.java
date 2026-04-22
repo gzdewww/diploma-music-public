@@ -1,6 +1,9 @@
 package org.diplom.backend.orders;
 
 import java.util.List;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -28,7 +31,10 @@ public class OrdersController {
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN, AppRole.MODERATOR})
-    public ApiResponse<List<OrderDto>> byBuyer(@RequestParam String buyerId) {
-        return new ApiResponse<>(service.byBuyer(buyerId));
+    public ApiResponse<List<OrderDto>> byBuyer(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetBuyerId
+    ) {
+        return new ApiResponse<>(service.byBuyer(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetBuyerId)));
     }
 }

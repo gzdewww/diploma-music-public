@@ -8,6 +8,9 @@ import java.security.Principal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -17,7 +20,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -82,9 +84,6 @@ class MessagesService {
 @RestController
 @RequestMapping("/api/messages")
 class MessagesController {
-
-    private static final String USER_HEADER = "X-User-Id";
-
     private final MessagesService service;
 
     MessagesController(MessagesService service) {
@@ -93,13 +92,19 @@ class MessagesController {
 
     @GetMapping("/history")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<List<MessageDto>> history(@RequestHeader(USER_HEADER) String userId, @RequestParam String withUserId) {
+    ApiResponse<List<MessageDto>> history(@CurrentSessionPrincipal SessionPrincipal principal, @RequestParam String withUserId) {
+        String userId = SessionPrincipalHelper.principalId(principal);
         return new ApiResponse<>(service.history(userId, withUserId));
     }
 
     @GetMapping("/send")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<MessageDto> send(@RequestHeader(USER_HEADER) String userId, @RequestParam String recipientId, @RequestParam String content) {
+    ApiResponse<MessageDto> send(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam String recipientId,
+        @RequestParam String content
+    ) {
+        String userId = SessionPrincipalHelper.principalId(principal);
         return new ApiResponse<>(service.saveMessage(userId, recipientId, content));
     }
 }
