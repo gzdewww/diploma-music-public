@@ -1,0 +1,37 @@
+package org.diplom.backend.tracks;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public class TrackDtos {
+
+    public record TrackSummary(
+        String id,
+        String title,
+        String producerDisplayName,
+        List<String> genres,
+        Integer bpm,
+        String key,
+        List<String> tags,
+        String previewUrl,
+        Prices prices,
+        String lifecycleStatus,
+        String createdAt
+    ) {}
+
+    public record Prices(BigDecimal basic, BigDecimal premium, BigDecimal exclusive) {}
+
+    public record TrackLifecycleRequest(String lifecycleStatus) {}
+
+    public record TrackCreateRequest(
+        String title,
+        Integer bpm,
+        String key,
+        List<String> genres,
+        List<String> tags,
+        BigDecimal basicPrice,
+        BigDecimal premiumPrice,
+        BigDecimal exclusivePrice,
+        Boolean publishNow
+    ) {}
+}
