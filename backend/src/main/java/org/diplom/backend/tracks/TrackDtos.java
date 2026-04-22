@@ -22,6 +22,13 @@ public class TrackDtos {
 
     public record Prices(BigDecimal basic, BigDecimal premium, BigDecimal exclusive) {}
 
+    public record CatalogPage(
+        List<TrackSummary> items,
+        Integer page,
+        Integer pageSize,
+        Long total
+    ) {}
+
     public record TrackLifecycleRequest(String lifecycleStatus) {}
 
     public record TrackCreateRequest(

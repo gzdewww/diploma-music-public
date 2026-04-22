@@ -1,4 +1,4 @@
-﻿export type CatalogSort = 'newest' | 'popular' | 'price_asc' | 'price_desc';
+export type CatalogSort = 'newest' | 'popular' | 'price_asc' | 'price_desc' | 'period';
 export type TrackLifecycleStatus = 'DRAFT' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED';
 
 export interface TrackPriceTable {
@@ -32,6 +32,7 @@ export interface CatalogTracksParams {
   q?: string;
   genre?: string;
   sort?: CatalogSort;
+  periodDays?: number;
   producerName?: string;
   uploadedFrom?: string;
   uploadedTo?: string;

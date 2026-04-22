@@ -579,6 +579,7 @@ const sortTracks = (tracks: TrackSummary[], sort: CatalogTracksParams['sort']) =
       return copy.sort((a, b) => a.prices.basic - b.prices.basic);
     case 'price_desc':
       return copy.sort((a, b) => b.prices.basic - a.prices.basic);
+    case 'period':
     case 'newest':
     default:
       return copy.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
@@ -594,6 +595,7 @@ export const getLocalCatalog = (
     q = '',
     genre,
     sort = 'newest',
+    periodDays,
     producerName,
     uploadedFrom,
     uploadedTo,
@@ -636,6 +638,7 @@ export const getLocalCatalog = (
     const byPriceMax = typeof priceMax !== 'number' || basicPrice <= priceMax;
     const byUploadedFrom = !uploadedFromBoundary || createdAtTime >= +uploadedFromBoundary;
     const byUploadedTo = !uploadedToBoundary || createdAtTime <= +uploadedToBoundary;
+    const byPeriod = typeof periodDays !== 'number' || createdAtTime >= Date.now() - periodDays * 24 * 60 * 60 * 1000;
 
     return (
       byText &&
@@ -648,7 +651,8 @@ export const getLocalCatalog = (
       byPriceMin &&
       byPriceMax &&
       byUploadedFrom &&
-      byUploadedTo
+      byUploadedTo &&
+      byPeriod
     );
   });
 
@@ -738,7 +742,6 @@ export const updateLocalTrackLifecycle = (
 export const getLocalTrackById = (trackId: string): TrackSummary | undefined => {
   return localTracks.find((track) => track.id === trackId);
 };
-
 
 
 

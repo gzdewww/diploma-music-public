@@ -27,6 +27,7 @@ type LocalCatalogFilters = {
   q: string;
   genre: string;
   sort: CatalogSort;
+  periodDays: string;
   producerName: string;
   bpmMin: string;
   bpmMax: string;
@@ -41,6 +42,7 @@ const defaultFilters: LocalCatalogFilters = {
   q: '',
   genre: '',
   sort: 'newest',
+  periodDays: '',
   producerName: '',
   bpmMin: '',
   bpmMax: '',
@@ -70,7 +72,7 @@ const viewModeOptions: Array<{ value: TrackViewMode; label: string; icon: ReactN
 ];
 
 const parseCatalogSort = (value: string | null): CatalogSort => {
-  if (value === 'popular' || value === 'price_asc' || value === 'price_desc' || value === 'newest') {
+  if (value === 'popular' || value === 'price_asc' || value === 'price_desc' || value === 'newest' || value === 'period') {
     return value;
   }
 
@@ -81,6 +83,7 @@ const parseInitialFilters = (params: URLSearchParams): LocalCatalogFilters => ({
   q: params.get('q') ?? defaultFilters.q,
   genre: params.get('genre') ?? defaultFilters.genre,
   sort: parseCatalogSort(params.get('sort')),
+  periodDays: params.get('periodDays') ?? defaultFilters.periodDays,
   producerName: params.get('producer') ?? defaultFilters.producerName,
   bpmMin: params.get('bpmMin') ?? defaultFilters.bpmMin,
   bpmMax: params.get('bpmMax') ?? defaultFilters.bpmMax,
@@ -100,12 +103,13 @@ const parseNumberFilter = (value: string): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-const buildApiFilters = (filters: LocalCatalogFilters): CatalogTracksParams => ({
-  page: 1,
-  pageSize: 120,
+const buildApiFilters = (filters: LocalCatalogFilters, page: number): CatalogTracksParams => ({
+  page,
+  pageSize: 24,
   q: filters.q || undefined,
   genre: filters.genre || undefined,
   sort: filters.sort,
+  periodDays: parseNumberFilter(filters.periodDays),
   producerName: filters.producerName || undefined,
   uploadedFrom: filters.uploadedFrom || undefined,
   uploadedTo: filters.uploadedTo || undefined,
@@ -116,65 +120,12 @@ const buildApiFilters = (filters: LocalCatalogFilters): CatalogTracksParams => (
   priceMax: parseNumberFilter(filters.priceMax),
 });
 
-const matchTrack = (track: TrackSummary, filters: LocalCatalogFilters) => {
-  const bpmMin = parseNumberFilter(filters.bpmMin);
-  const bpmMax = parseNumberFilter(filters.bpmMax);
-  const priceMin = parseNumberFilter(filters.priceMin);
-  const priceMax = parseNumberFilter(filters.priceMax);
-
-  if (typeof bpmMin === 'number' && track.bpm < bpmMin) {
-    return false;
-  }
-
-  if (typeof bpmMax === 'number' && track.bpm > bpmMax) {
-    return false;
-  }
-
-  if (typeof priceMin === 'number' && track.prices.basic < priceMin) {
-    return false;
-  }
-
-  if (typeof priceMax === 'number' && track.prices.basic > priceMax) {
-    return false;
-  }
-
-  if (filters.key.trim() && !track.key.toLowerCase().includes(filters.key.trim().toLowerCase())) {
-    return false;
-  }
-
-  if (
-    filters.producerName.trim() &&
-    !track.producerDisplayName.toLowerCase().includes(filters.producerName.trim().toLowerCase())
-  ) {
-    return false;
-  }
-
-  if (filters.uploadedFrom) {
-    const from = new Date(filters.uploadedFrom);
-    from.setHours(0, 0, 0, 0);
-
-    if (+new Date(track.createdAt) < +from) {
-      return false;
-    }
-  }
-
-  if (filters.uploadedTo) {
-    const to = new Date(filters.uploadedTo);
-    to.setHours(23, 59, 59, 999);
-
-    if (+new Date(track.createdAt) > +to) {
-      return false;
-    }
-  }
-
-  return true;
-};
-
 const sortLabelByValue: Record<CatalogSort, string> = {
   newest: 'Сначала новые',
   popular: 'Популярные',
   price_asc: 'Цена ↑',
   price_desc: 'Цена ↓',
+  period: 'За период',
 };
 
 export const CatalogPage = () => {
@@ -184,16 +135,14 @@ export const CatalogPage = () => {
   const [quickViewTrack, setQuickViewTrack] = useState<TrackSummary | null>(null);
   const [filters, setFilters] = useState<LocalCatalogFilters>(parseInitialFilters(searchParams));
   const [draftFilters, setDraftFilters] = useState<LocalCatalogFilters>(parseInitialFilters(searchParams));
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const apiFilters = useMemo(() => buildApiFilters(filters), [filters]);
+  const apiFilters = useMemo(() => buildApiFilters(filters, currentPage), [currentPage, filters]);
 
   const catalogQuery = useGetCatalogTracksQuery(apiFilters);
   const genresQuery = useGetGenresQuery();
-
-  const tracks = useMemo(() => {
-    const source = catalogQuery.data?.items ?? [];
-    return source.filter((track) => matchTrack(track, filters));
-  }, [catalogQuery.data?.items, filters]);
+  const tracks = catalogQuery.data?.items ?? [];
+  const totalPages = Math.max(1, Math.ceil((catalogQuery.data?.total ?? 0) / (catalogQuery.data?.pageSize ?? 1)));
 
   const genreOptions = useMemo(() => {
     if (genresQuery.data && genresQuery.data.length > 0) {
@@ -209,6 +158,7 @@ export const CatalogPage = () => {
 
     if (filters.q) tags.push(`Поиск: ${filters.q}`);
     if (filters.genre) tags.push(`Жанр: ${filters.genre}`);
+    if (filters.periodDays) tags.push(`Период: ${filters.periodDays} дн.`);
     if (filters.producerName) tags.push(`Продюсер: ${filters.producerName}`);
     if (filters.bpmMin) tags.push(`BPM от ${filters.bpmMin}`);
     if (filters.bpmMax) tags.push(`BPM до ${filters.bpmMax}`);
@@ -228,6 +178,7 @@ export const CatalogPage = () => {
     if (filters.q) next.set('q', filters.q);
     if (filters.genre) next.set('genre', filters.genre);
     if (filters.sort !== 'newest') next.set('sort', filters.sort);
+    if (filters.periodDays) next.set('periodDays', filters.periodDays);
     if (filters.producerName) next.set('producer', filters.producerName);
     if (filters.bpmMin) next.set('bpmMin', filters.bpmMin);
     if (filters.bpmMax) next.set('bpmMax', filters.bpmMax);
@@ -250,12 +201,14 @@ export const CatalogPage = () => {
 
   const handleApplyFilters = () => {
     setFilters(draftFilters);
+    setCurrentPage(1);
     setIsFiltersOpen(false);
   };
 
   const resetFilters = () => {
     setFilters(defaultFilters);
     setDraftFilters(defaultFilters);
+    setCurrentPage(1);
   };
 
   return (
@@ -284,6 +237,7 @@ export const CatalogPage = () => {
               { label: 'Популярные', value: 'popular' },
               { label: 'Цена ↑', value: 'price_asc' },
               { label: 'Цена ↓', value: 'price_desc' },
+              { label: 'За период', value: 'period' },
             ]}
             onChange={(event) =>
               setDraftFilters((prev) => ({ ...prev, sort: event.target.value as CatalogSort }))
@@ -344,7 +298,7 @@ export const CatalogPage = () => {
               </span>
             ))}
           </div>
-          <span className='page__subtitle'>Найдено: {tracks.length}</span>
+          <span className='page__subtitle'>Найдено: {catalogQuery.data?.total ?? 0}</span>
         </section>
       ) : null}
 
@@ -367,7 +321,22 @@ export const CatalogPage = () => {
       ) : null}
 
       {tracks.length ? (
-        <TrackList tracks={tracks} viewMode={viewMode} onOpenQuickView={(track) => setQuickViewTrack(track)} />
+        <>
+          <TrackList tracks={tracks} viewMode={viewMode} onOpenQuickView={(track) => setQuickViewTrack(track)} />
+          <section className='panel row'>
+            <span className='page__subtitle'>
+              Страница {currentPage} из {totalPages}
+            </span>
+            <div className='row'>
+              <Button type='button' variant='ghost' onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}>
+                Назад
+              </Button>
+              <Button type='button' variant='ghost' onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}>
+                Вперед
+              </Button>
+            </div>
+          </section>
+        </>
       ) : null}
 
       <Drawer isOpen={isFiltersOpen} onClose={() => setIsFiltersOpen(false)} title='Расширенные фильтры'>
@@ -389,6 +358,13 @@ export const CatalogPage = () => {
               ...genreOptions.map((genre) => ({ label: genre, value: genre })),
             ]}
             onChange={(event) => setDraftFilters((prev) => ({ ...prev, genre: event.target.value }))}
+          />
+
+          <Input
+            label='Период (дней)'
+            type='number'
+            value={draftFilters.periodDays}
+            onChange={(event) => setDraftFilters((prev) => ({ ...prev, periodDays: event.target.value }))}
           />
 
           <div className='catalog-drawer-grid'>

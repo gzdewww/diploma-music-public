@@ -1,5 +1,7 @@
-﻿import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
+import { env } from '@/shared/config/env';
+import { createLocalTrackFromUpload, getLocalCatalog, getLocalTrackById, updateLocalTrackLifecycle } from '@/entities/track/api/localCatalog';
 import type { ApiEnvelope } from '@/shared/api/types';
 import type {
   CatalogTracksParams,
@@ -25,21 +27,49 @@ const enrich = (track: BackendTrack): TrackSummary => ({
   coverUrl: undefined,
 });
 
+const shouldUseLocalMock = env.useLocalData && import.meta.env.DEV;
+
 export const tracksApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getCatalogTracks: builder.query<CatalogTracksResponse, CatalogTracksParams | void>({
       async queryFn(arg, _api, _extraOptions, baseQuery) {
         const params = arg ?? {};
+
+        if (shouldUseLocalMock) {
+          return { data: getLocalCatalog(params) };
+        }
+
         const result = await baseQuery({ url: '/api/tracks/catalog', params });
         if (result.error) return { error: result.error as FetchBaseQueryError };
-        const raw = unwrap<BackendTrack[]>(result.data).map(enrich);
-        return { data: { items: raw, page: params.page ?? 1, pageSize: params.pageSize ?? raw.length, total: raw.length } };
+
+        const page = unwrap<{ items: BackendTrack[]; page: number; pageSize: number; total: number }>(result.data);
+        return {
+          data: {
+            items: page.items.map(enrich),
+            page: page.page,
+            pageSize: page.pageSize,
+            total: page.total,
+          },
+        };
       },
       providesTags: ['Track'],
     }),
 
     getTrackById: builder.query<TrackSummary, string>({
       async queryFn(trackId, _api, _extraOptions, baseQuery) {
+        if (shouldUseLocalMock) {
+          const localTrack = getLocalTrackById(trackId);
+          if (!localTrack) {
+            return {
+              error: {
+                status: 404,
+                data: { message: 'Track not found in local catalog' },
+              } as FetchBaseQueryError,
+            };
+          }
+          return { data: localTrack };
+        }
+
         const result = await baseQuery({ url: `/api/tracks/${trackId}` });
         if (result.error) return { error: result.error as FetchBaseQueryError };
         return { data: enrich(unwrap<BackendTrack>(result.data)) };
@@ -49,6 +79,14 @@ export const tracksApi = baseApi.injectEndpoints({
 
     createTrack: builder.mutation<{ id: string; lifecycleStatus: TrackLifecycleStatus }, TrackUploadPayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
+        if (shouldUseLocalMock) {
+          const track = createLocalTrackFromUpload(payload, {
+            producerDisplayName: 'local.producer',
+            publishNow: payload.publishNow ?? true,
+          });
+          return { data: { id: track.id, lifecycleStatus: track.lifecycleStatus } };
+        }
+
         const result = await baseQuery({
           url: '/api/tracks',
           method: 'POST',
@@ -73,6 +111,20 @@ export const tracksApi = baseApi.injectEndpoints({
 
     updateTrackLifecycle: builder.mutation<TrackSummary, TrackLifecycleUpdatePayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
+        if (shouldUseLocalMock) {
+          const localTrack = updateLocalTrackLifecycle(payload.trackId, payload.lifecycleStatus);
+          if (!localTrack) {
+            return {
+              error: {
+                status: 404,
+                data: { message: 'Track not found in local catalog' },
+              } as FetchBaseQueryError,
+            };
+          }
+
+          return { data: localTrack };
+        }
+
         const result = await baseQuery({
           url: `/api/tracks/${payload.trackId}/lifecycle`,
           method: 'PATCH',
