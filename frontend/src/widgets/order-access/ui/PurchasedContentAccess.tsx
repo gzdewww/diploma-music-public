@@ -78,7 +78,7 @@ export const PurchasedContentAccess = ({
                     type='button'
                     variant='ghost'
                     startIcon={<FiFileText aria-hidden='true' />}
-                    onClick={() => downloadLicenseRecordFile(license)}
+                    onClick={() => void downloadLicenseRecordFile(license)}
                   >
                     Скачать лицензию
                   </Button>
@@ -87,7 +87,7 @@ export const PurchasedContentAccess = ({
                     type='button'
                     variant='ghost'
                     startIcon={<FiPackage aria-hidden='true' />}
-                    onClick={() => downloadPurchasedPackageManifest(license)}
+                    onClick={() => void downloadPurchasedPackageManifest(license)}
                   >
                     Скачать пакет
                   </Button>
@@ -103,7 +103,7 @@ export const PurchasedContentAccess = ({
                 </div>
 
                 <small className='purchased-content__note'>
-                  Mock boundary: файлы формируются на клиенте до подключения backend storage links.
+                  Файлы выдаются через backend endpoint с временными безопасными ссылками.
                 </small>
               </article>
             );
