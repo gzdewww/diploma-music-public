@@ -19,6 +19,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -284,7 +287,12 @@ class LicensesController {
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<List<LicenseDto>> list(@RequestParam String buyerId) { return new ApiResponse<>(service.list(buyerId)); }
+    ApiResponse<List<LicenseDto>> list(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetBuyerId
+    ) {
+        return new ApiResponse<>(service.list(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetBuyerId)));
+    }
 
     @PostMapping
     @AllowedRoles({AppRole.ADMIN, AppRole.PRODUCER})

@@ -6,6 +6,9 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -80,19 +83,33 @@ class FavoritesController {
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<List<FavoriteDto>> list(@RequestParam String userId) {
-        return new ApiResponse<>(service.byUser(userId));
+    ApiResponse<List<FavoriteDto>> list(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId
+    ) {
+        return new ApiResponse<>(service.byUser(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId)));
     }
 
     @GetMapping("/toggle")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<List<FavoriteDto>> toggle(@RequestParam String userId, @RequestParam String trackId, @RequestParam(defaultValue = "true") boolean favorite) {
+    ApiResponse<List<FavoriteDto>> toggle(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId,
+        @RequestParam String trackId,
+        @RequestParam(defaultValue = "true") boolean favorite
+    ) {
+        String userId = SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId);
         return new ApiResponse<>(favorite ? service.add(userId, trackId) : service.remove(userId, trackId));
     }
 
     @DeleteMapping
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<List<FavoriteDto>> remove(@RequestParam String userId, @RequestParam String trackId) {
+    ApiResponse<List<FavoriteDto>> remove(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId,
+        @RequestParam String trackId
+    ) {
+        String userId = SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId);
         return new ApiResponse<>(service.remove(userId, trackId));
     }
 }

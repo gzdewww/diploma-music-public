@@ -7,6 +7,9 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -136,21 +139,31 @@ class NotificationsController {
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<List<NotificationDto>> list(@RequestParam String userId) {
-        return new ApiResponse<>(service.list(userId));
+    ApiResponse<List<NotificationDto>> list(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId
+    ) {
+        return new ApiResponse<>(service.list(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId)));
     }
 
     @PatchMapping("/{notificationId}/read")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<Boolean> markRead(@RequestParam String userId, @PathVariable String notificationId) {
-        service.markRead(userId, notificationId);
+    ApiResponse<Boolean> markRead(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId,
+        @PathVariable String notificationId
+    ) {
+        service.markRead(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId), notificationId);
         return new ApiResponse<>(Boolean.TRUE);
     }
 
     @PatchMapping("/read-all")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<Boolean> markAllRead(@RequestParam String userId) {
-        service.markAllRead(userId);
+    ApiResponse<Boolean> markAllRead(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId
+    ) {
+        service.markAllRead(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId));
         return new ApiResponse<>(Boolean.TRUE);
     }
 }

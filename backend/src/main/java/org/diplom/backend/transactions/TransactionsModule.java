@@ -6,6 +6,9 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -60,19 +63,32 @@ class TransactionsController {
 
     @GetMapping("/transactions")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<List<LedgerTransactionDto>> history(@RequestParam String userId) {
-        return new ApiResponse<>(service.history(userId));
+    ApiResponse<List<LedgerTransactionDto>> history(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId
+    ) {
+        return new ApiResponse<>(service.history(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId)));
     }
 
     @PostMapping("/top-up")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<LedgerTransactionDto> topUp(@RequestBody LedgerOperationRequest request) {
-        return new ApiResponse<>(service.topUp(request.userId(), request.amount(), request.note()));
+    ApiResponse<LedgerTransactionDto> topUp(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetUserId,
+        @RequestBody LedgerOperationRequest request
+    ) {
+        String userId = SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetUserId);
+        return new ApiResponse<>(service.topUp(userId, request.amount(), request.note()));
     }
 
     @PostMapping("/admin-credit")
     @AllowedRoles({AppRole.ADMIN})
-    ApiResponse<LedgerTransactionDto> adminCredit(@RequestBody LedgerOperationRequest request) {
-        return new ApiResponse<>(service.adminCredit(request.userId(), request.amount(), request.note()));
+    ApiResponse<LedgerTransactionDto> adminCredit(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam String targetUserId,
+        @RequestBody LedgerOperationRequest request
+    ) {
+        String userId = SessionPrincipalHelper.requireAdminTarget(targetUserId);
+        return new ApiResponse<>(service.adminCredit(userId, request.amount(), request.note()));
     }
 }

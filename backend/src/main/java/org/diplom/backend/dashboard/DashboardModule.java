@@ -12,6 +12,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -288,12 +291,14 @@ class DashboardController {
     @GetMapping("/producer")
     @AllowedRoles({AppRole.PRODUCER, AppRole.ADMIN})
     ApiResponse<DashboardResponse> producer(
-        @RequestParam String producerId,
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetProducerId,
         @RequestParam String from,
         @RequestParam String to
     ) {
         LocalDate fromDate = LocalDate.parse(from, DATE_FORMATTER);
         LocalDate toDate = LocalDate.parse(to, DATE_FORMATTER);
+        String producerId = SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetProducerId);
         return new ApiResponse<>(service.producerDashboard(producerId, startOfDay(fromDate), endOfDay(toDate)));
     }
 
@@ -308,13 +313,15 @@ class DashboardController {
     @GetMapping("/producer/export")
     @AllowedRoles({AppRole.PRODUCER, AppRole.ADMIN})
     ResponseEntity<byte[]> producerExport(
-        @RequestParam String producerId,
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetProducerId,
         @RequestParam String from,
         @RequestParam String to,
         @RequestParam(defaultValue = "csv") String format
     ) {
         LocalDate fromDate = LocalDate.parse(from, DATE_FORMATTER);
         LocalDate toDate = LocalDate.parse(to, DATE_FORMATTER);
+        String producerId = SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetProducerId);
         DashboardResponse data = service.producerDashboard(producerId, startOfDay(fromDate), endOfDay(toDate));
         return toExportResponse(data, "producer-" + producerId, fromDate, toDate, format);
     }

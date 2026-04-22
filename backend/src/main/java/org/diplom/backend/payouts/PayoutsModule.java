@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -138,14 +141,20 @@ class PayoutsController {
 
     @GetMapping
     @AllowedRoles({AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<List<PayoutDto>> list(@RequestParam String producerId) {
-        return new ApiResponse<>(service.list(producerId));
+    ApiResponse<List<PayoutDto>> list(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetProducerId
+    ) {
+        return new ApiResponse<>(service.list(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetProducerId)));
     }
 
     @GetMapping("/snapshot")
     @AllowedRoles({AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<ProducerBalanceSnapshotDto> snapshot(@RequestParam String producerId) {
-        return new ApiResponse<>(service.snapshot(producerId));
+    ApiResponse<ProducerBalanceSnapshotDto> snapshot(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestParam(required = false) String targetProducerId
+    ) {
+        return new ApiResponse<>(service.snapshot(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetProducerId)));
     }
 
     @PostMapping

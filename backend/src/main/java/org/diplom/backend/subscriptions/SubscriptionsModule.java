@@ -1,6 +1,9 @@
 package org.diplom.backend.subscriptions;
 
 import jakarta.persistence.*; import java.time.OffsetDateTime; import java.util.*;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipalHelper;
 import org.diplom.backend.common.ApiResponse; import org.diplom.backend.security.*;
 import org.springframework.data.jpa.repository.JpaRepository; import org.springframework.stereotype.Service; import org.springframework.web.bind.annotation.*;
 
@@ -13,5 +16,5 @@ record SubscriptionDto(String id,String buyerId,String producerId,String created
  SubscriptionDto create(SubscriptionDto dto){SubscriptionEntity e=new SubscriptionEntity(); e.id=UUID.randomUUID().toString(); e.buyerId=dto.buyerId(); e.producerId=dto.producerId(); e.createdAt=OffsetDateTime.now(); repo.save(e); return new SubscriptionDto(e.id,e.buyerId,e.producerId,e.createdAt.toString());}}
 
 @RestController @RequestMapping("/api/subscriptions") class SubscriptionsController { private final SubscriptionsService service; SubscriptionsController(SubscriptionsService service){this.service=service;}
- @GetMapping @AllowedRoles({AppRole.BUYER,AppRole.ADMIN}) ApiResponse<List<SubscriptionDto>> list(@RequestParam String buyerId){return new ApiResponse<>(service.list(buyerId));}
+ @GetMapping @AllowedRoles({AppRole.BUYER,AppRole.ADMIN}) ApiResponse<List<SubscriptionDto>> list(@CurrentSessionPrincipal SessionPrincipal principal, @RequestParam(required = false) String targetBuyerId){return new ApiResponse<>(service.list(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetBuyerId)));}
  @PostMapping @AllowedRoles({AppRole.BUYER}) ApiResponse<SubscriptionDto> create(@RequestBody SubscriptionDto dto){return new ApiResponse<>(service.create(dto));}}
