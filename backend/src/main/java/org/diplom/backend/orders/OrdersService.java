@@ -2,6 +2,7 @@ package org.diplom.backend.orders;
 
 import java.util.List;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,8 +54,7 @@ public class OrdersService {
     }
 
     public List<OrderDto> byBuyer(String buyerId) {
-        return repository.findAll().stream()
-            .filter(o -> o.buyerId.equals(buyerId))
+        return repository.findByBuyerIdOrderByCreatedAtDesc(buyerId).stream()
             .map(o -> new OrderDto(o.id, o.buyerId, o.total, o.createdAt.toString(), o.status))
             .toList();
     }
