@@ -71,6 +71,14 @@ export const TrackDetailsPage = () => {
     }
   }, [dispatch, trackId]);
 
+  if (!trackId) {
+    return (
+      <main className='page'>
+        <ErrorState message='Некорректный идентификатор трека.' />
+      </main>
+    );
+  }
+
   if (trackQuery.isLoading) {
     return (
       <main className='page'>
@@ -176,7 +184,11 @@ export const TrackDetailsPage = () => {
             <ProducerCompactCard producerDisplayName={track.producerDisplayName} />
           </section>
 
-          {relatedTracks.length > 0 ? <RelatedTracksSection tracks={relatedTracks} /> : null}
+          {relatedQuery.isLoading ? <LoadingState /> : null}
+          {relatedQuery.isError ? <ErrorState message='Не удалось загрузить похожие треки.' /> : null}
+          {!relatedQuery.isLoading && !relatedQuery.isError && relatedTracks.length > 0 ? (
+            <RelatedTracksSection tracks={relatedTracks} />
+          ) : null}
 
           <CommentsSection trackId={track.id} producerDisplayName={track.producerDisplayName} />
         </div>
@@ -202,4 +214,3 @@ export const TrackDetailsPage = () => {
     </main>
   );
 };
-

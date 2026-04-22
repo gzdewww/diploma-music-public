@@ -1,6 +1,5 @@
 package org.diplom.backend.tracks;
 
-import java.util.List;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -25,8 +24,40 @@ public class TracksController {
 
     @GetMapping("/catalog")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
-    public ApiResponse<List<TrackDtos.TrackSummary>> catalog(@RequestParam(required = false) String q) {
-        return new ApiResponse<>(tracksService.getCatalog(q));
+    public ApiResponse<TrackDtos.CatalogPage> catalog(
+        @RequestParam(required = false) Integer page,
+        @RequestParam(required = false) Integer pageSize,
+        @RequestParam(required = false) String q,
+        @RequestParam(required = false) String genre,
+        @RequestParam(required = false) String sort,
+        @RequestParam(required = false) Integer periodDays,
+        @RequestParam(required = false) String producerName,
+        @RequestParam(required = false) Integer bpmMin,
+        @RequestParam(required = false) Integer bpmMax,
+        @RequestParam(required = false) String keyQuery,
+        @RequestParam(required = false) String uploadedFrom,
+        @RequestParam(required = false) String uploadedTo,
+        @RequestParam(required = false) Double priceMin,
+        @RequestParam(required = false) Double priceMax
+    ) {
+        return new ApiResponse<>(
+            tracksService.getCatalog(
+                page,
+                pageSize,
+                q,
+                genre,
+                sort,
+                periodDays,
+                producerName,
+                bpmMin,
+                bpmMax,
+                keyQuery,
+                uploadedFrom,
+                uploadedTo,
+                priceMin,
+                priceMax
+            )
+        );
     }
 
     @GetMapping("/{trackId}")
