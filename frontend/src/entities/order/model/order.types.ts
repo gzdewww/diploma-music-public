@@ -7,6 +7,7 @@ export interface PurchaseOrder {
   buyerId: string;
   buyerDisplayName: string;
   items: CartItem[];
+  status?: 'COMPLETED' | 'PENDING' | 'FAILED';
 }
 
 export interface LicenseRecord {

@@ -1,0 +1,16 @@
+import { baseApi } from '@/shared/api/baseApi';
+import type { ApiEnvelope } from '@/shared/api/types';
+import type { PurchaseOrder } from '@/entities/order/model/order.types';
+
+export const ordersApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    checkout: builder.mutation<PurchaseOrder, { buyerId: string; total: number }>({
+      query: (body) => ({ url: '/api/orders/checkout', method: 'POST', body }),
+      transformResponse: (response: ApiEnvelope<PurchaseOrder>) => response.data,
+    }),
+    getOrders: builder.query<PurchaseOrder[], string>({
+      query: (buyerId) => `/api/orders?buyerId=${buyerId}`,
+      transformResponse: (response: ApiEnvelope<PurchaseOrder[]>) => response.data,
+    }),
+  }),
+});

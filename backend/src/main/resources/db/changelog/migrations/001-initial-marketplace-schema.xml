@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="001-create-marketplace-tables" author="codex">
+        <sql><![CDATA[
+            create table if not exists tracks (
+              id varchar(64) primary key,
+              title varchar(255) not null,
+              producer_display_name varchar(120) not null,
+              genres text,
+              bpm int,
+              music_key varchar(32),
+              tags text,
+              preview_url varchar(512),
+              basic_price numeric(12,2),
+              premium_price numeric(12,2),
+              exclusive_price numeric(12,2),
+              lifecycle_status varchar(32),
+              created_at timestamptz not null
+            );
+
+            create table if not exists cart_items (
+              id varchar(64) primary key,
+              buyer_id varchar(64) not null,
+              track_id varchar(64) not null,
+              license varchar(32) not null,
+              price numeric(12,2) not null
+            );
+
+            create table if not exists orders (
+              id varchar(64) primary key,
+              buyer_id varchar(64) not null,
+              total numeric(12,2) not null,
+              created_at timestamptz not null,
+              status varchar(32) not null
+            );
+
+            create table if not exists licenses (
+              id varchar(64) primary key,
+              order_id varchar(64) not null,
+              buyer_id varchar(64) not null,
+              track_id varchar(64) not null,
+              license_type varchar(32) not null,
+              price numeric(12,2) not null,
+              issued_at timestamptz not null
+            );
+
+            create table if not exists transactions (
+              id varchar(64) primary key,
+              user_id varchar(64) not null,
+              type varchar(32) not null,
+              direction varchar(16) not null,
+              amount numeric(12,2) not null,
+              status varchar(32) not null,
+              note varchar(500),
+              created_at timestamptz not null
+            );
+
+            create table if not exists payout_requests (
+              id varchar(64) primary key,
+              producer_id varchar(64) not null,
+              amount numeric(12,2) not null,
+              status varchar(32) not null,
+              note varchar(500),
+              created_at timestamptz not null
+            );
+
+            create table if not exists comments (
+              id varchar(64) primary key,
+              track_id varchar(64) not null,
+              parent_id varchar(64),
+              author_id varchar(64) not null,
+              author_role varchar(32) not null,
+              content text not null,
+              created_at timestamptz not null
+            );
+
+            create table if not exists subscriptions (
+              id varchar(64) primary key,
+              buyer_id varchar(64) not null,
+              producer_id varchar(64) not null,
+              created_at timestamptz not null
+            );
+
+            create table if not exists reports (
+              id varchar(64) primary key,
+              reporter_id varchar(64) not null,
+              target_type varchar(32) not null,
+              target_id varchar(64) not null,
+              reason varchar(500) not null,
+              status varchar(32) not null,
+              created_at timestamptz not null
+            );
+
+            create table if not exists notifications (
+              id varchar(64) primary key,
+              user_id varchar(64) not null,
+              type varchar(32) not null,
+              title varchar(255) not null,
+              description text not null,
+              action_path varchar(255),
+              is_read boolean not null default false,
+              created_at timestamptz not null
+            );
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>
