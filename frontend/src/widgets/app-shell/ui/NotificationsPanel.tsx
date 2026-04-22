@@ -1,7 +1,12 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { IoCheckmarkDone as FiCheckAll } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import {
+  useGetNotificationsQuery,
+  useMarkAllNotificationsReadMutation,
+  useMarkNotificationReadMutation,
+} from '@/entities/notification/api/notifications.api';
 import {
   selectNotificationTransportMode,
   selectNotificationsSorted,
@@ -10,7 +15,9 @@ import {
 import {
   markAllNotificationsRead,
   markNotificationRead,
+  replaceNotifications,
 } from '@/entities/notification/model/notification.slice';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { Drawer } from '@/shared/ui/drawer/Drawer';
 
 interface NotificationsPanelProps {
@@ -20,10 +27,25 @@ interface NotificationsPanelProps {
 
 export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps) => {
   const dispatch = useAppDispatch();
+  const sessionUser = useAppSelector(selectSessionUser);
   const notifications = useAppSelector(selectNotificationsSorted);
   const unreadCount = useAppSelector(selectUnreadNotificationCount);
   const transportMode = useAppSelector(selectNotificationTransportMode);
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+
+  const { data: serverNotifications } = useGetNotificationsQuery(sessionUser?.id ?? '', {
+    skip: !sessionUser,
+  });
+  const [markReadRemote] = useMarkNotificationReadMutation();
+  const [markAllReadRemote] = useMarkAllNotificationsReadMutation();
+
+  useEffect(() => {
+    if (!serverNotifications) {
+      return;
+    }
+
+    dispatch(replaceNotifications(serverNotifications));
+  }, [dispatch, serverNotifications]);
 
   const visibleItems = useMemo(() => {
     if (!showUnreadOnly) {
@@ -56,7 +78,12 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
           <button
             type='button'
             className='button button--ghost'
-            onClick={() => dispatch(markAllNotificationsRead())}
+            onClick={() => {
+              dispatch(markAllNotificationsRead());
+              if (sessionUser) {
+                void markAllReadRemote({ userId: sessionUser.id });
+              }
+            }}
             disabled={unreadCount === 0}
           >
             <span className='button__content'>
@@ -69,9 +96,9 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
         </div>
 
         <p className='page__subtitle'>
-          {transportMode === 'REALTIME_READY'
-            ? 'Realtime transport подключен.'
-            : 'Realtime boundary: события формируются локально до подключения websocket.'}
+          {transportMode === 'WEBSOCKET_CONNECTED'
+            ? 'Уведомления синхронизируются через websocket.'
+            : 'Websocket отключен. Показываются сохраненные серверные уведомления.'}
         </p>
 
         <div className='notifications-panel__list'>
@@ -89,7 +116,12 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
                 <button
                   type='button'
                   className='notifications-panel__item-main'
-                  onClick={() => dispatch(markNotificationRead(item.id))}
+                  onClick={() => {
+                    dispatch(markNotificationRead(item.id));
+                    if (sessionUser) {
+                      void markReadRemote({ userId: sessionUser.id, notificationId: item.id });
+                    }
+                  }}
                 >
                   <div className='notifications-panel__item-head'>
                     <strong>{item.title}</strong>
@@ -105,7 +137,12 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
                     <button
                       type='button'
                       className='button button--ghost'
-                      onClick={() => dispatch(markNotificationRead(item.id))}
+                      onClick={() => {
+                        dispatch(markNotificationRead(item.id));
+                        if (sessionUser) {
+                          void markReadRemote({ userId: sessionUser.id, notificationId: item.id });
+                        }
+                      }}
                     >
                       <span className='button__content'>
                         <span className='button__label'>Прочитано</span>
@@ -119,6 +156,9 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
                       to={item.actionPath}
                       onClick={() => {
                         dispatch(markNotificationRead(item.id));
+                        if (sessionUser) {
+                          void markReadRemote({ userId: sessionUser.id, notificationId: item.id });
+                        }
                         onClose();
                       }}
                     >

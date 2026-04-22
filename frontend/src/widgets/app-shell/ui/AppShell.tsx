@@ -2,11 +2,14 @@
 import { type CSSProperties, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { ensureMessagingBootstrap } from '@/entities/message/model/message.slice';
+import { upsertNotification, setNotificationsTransportMode } from '@/entities/notification/model/notification.slice';
+import type { AppNotification } from '@/entities/notification/model/notification.types';
 import { selectPlayerCurrentTrack } from '@/entities/player/model/player.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { ensureSessionUserProfile } from '@/entities/user/model/userProfile.slice';
 import { useCoverPalette } from '@/shared/lib/palette/useCoverPalette';
 import { lockBodyScroll, unlockBodyScroll } from '@/shared/lib/dom/bodyScrollLock';
+import { env } from '@/shared/config/env';
 import { cn } from '@/shared/lib/cn';
 import {
   closeAllShellOverlays,
@@ -122,6 +125,41 @@ export const AppShell = () => {
         role: sessionUser.role,
       }),
     );
+  }, [dispatch, sessionUser]);
+
+  useEffect(() => {
+    if (!sessionUser) {
+      dispatch(setNotificationsTransportMode('WEBSOCKET_OFFLINE'));
+      return undefined;
+    }
+
+    const wsBase = env.apiBaseUrl.replace(/^http/, 'ws');
+    const socket = new WebSocket(`${wsBase}/ws/notifications?userId=${sessionUser.id}`);
+
+    socket.onopen = () => {
+      dispatch(setNotificationsTransportMode('WEBSOCKET_CONNECTED'));
+    };
+
+    socket.onclose = () => {
+      dispatch(setNotificationsTransportMode('WEBSOCKET_OFFLINE'));
+    };
+
+    socket.onerror = () => {
+      dispatch(setNotificationsTransportMode('WEBSOCKET_OFFLINE'));
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data) as AppNotification;
+        dispatch(upsertNotification({ ...payload, source: 'SERVER_PUSH' }));
+      } catch {
+        // ignore malformed events
+      }
+    };
+
+    return () => {
+      socket.close();
+    };
   }, [dispatch, sessionUser]);
 
   useEffect(() => {

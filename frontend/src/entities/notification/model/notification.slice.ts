@@ -28,6 +28,11 @@ const createNotification = (payload: CreateNotificationPayload): AppNotification
   };
 };
 
+const normalizeServerNotification = (item: AppNotification): AppNotification => ({
+  ...item,
+  source: item.source ?? 'SERVER_SNAPSHOT',
+});
+
 export const notificationSlice = createSlice({
   name: 'notifications',
   initialState,
@@ -52,6 +57,22 @@ export const notificationSlice = createSlice({
       if (state.items.length > 180) {
         state.items = state.items.slice(0, 180);
       }
+    },
+    replaceNotifications: (state, action: PayloadAction<AppNotification[]>) => {
+      state.items = action.payload.map(normalizeServerNotification);
+      state.lastEventAt = state.items[0]?.createdAt ?? null;
+    },
+    upsertNotification: (state, action: PayloadAction<AppNotification>) => {
+      const normalized = normalizeServerNotification(action.payload);
+      const idx = state.items.findIndex((item) => item.id === normalized.id);
+
+      if (idx >= 0) {
+        state.items[idx] = normalized;
+      } else {
+        state.items.unshift(normalized);
+      }
+
+      state.lastEventAt = normalized.createdAt;
     },
     markNotificationRead: (state, action: PayloadAction<string>) => {
       const target = state.items.find((item) => item.id === action.payload);
@@ -80,6 +101,8 @@ export const notificationSlice = createSlice({
 
 export const {
   pushNotification,
+  replaceNotifications,
+  upsertNotification,
   markNotificationRead,
   markAllNotificationsRead,
   clearNotifications,

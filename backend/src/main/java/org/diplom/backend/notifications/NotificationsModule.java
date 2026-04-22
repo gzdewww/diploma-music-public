@@ -1,17 +1,156 @@
 package org.diplom.backend.notifications;
 
-import jakarta.persistence.*; import java.time.OffsetDateTime; import java.util.*;
-import org.diplom.backend.common.ApiResponse; import org.diplom.backend.security.*;
-import org.springframework.data.jpa.repository.JpaRepository; import org.springframework.stereotype.Service; import org.springframework.web.bind.annotation.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.diplom.backend.common.ApiResponse;
+import org.diplom.backend.security.AllowedRoles;
+import org.diplom.backend.security.AppRole;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-@Entity @Table(name="notifications") class NotificationEntity { @Id public String id; public String userId; public String type; public String title; public String description; public String actionPath; public Boolean isRead; public OffsetDateTime createdAt; }
-interface NotificationRepository extends JpaRepository<NotificationEntity,String>{}
-record NotificationDto(String id,String userId,String type,String title,String description,String actionPath,Boolean isRead,String createdAt){}
+@Entity
+@Table(name = "notifications")
+class NotificationEntity {
+    @Id
+    public String id;
+    @Column(name = "user_id")
+    public String userId;
+    public String type;
+    public String title;
+    public String description;
+    @Column(name = "action_path")
+    public String actionPath;
+    @Column(name = "is_read")
+    public Boolean isRead;
+    @Column(name = "created_at")
+    public OffsetDateTime createdAt;
+}
 
-@Service class NotificationsService { private final NotificationRepository repo; NotificationsService(NotificationRepository repo){this.repo=repo;}
- List<NotificationDto> list(String userId){return repo.findAll().stream().filter(n->n.userId.equals(userId)).map(n->new NotificationDto(n.id,n.userId,n.type,n.title,n.description,n.actionPath,n.isRead,n.createdAt.toString())).toList();}
- NotificationDto create(NotificationDto dto){NotificationEntity e=new NotificationEntity(); e.id=UUID.randomUUID().toString(); e.userId=dto.userId(); e.type=dto.type(); e.title=dto.title(); e.description=dto.description(); e.actionPath=dto.actionPath(); e.isRead=Boolean.FALSE; e.createdAt=OffsetDateTime.now(); repo.save(e); return new NotificationDto(e.id,e.userId,e.type,e.title,e.description,e.actionPath,e.isRead,e.createdAt.toString());}}
+interface NotificationRepository extends JpaRepository<NotificationEntity, String> {
+    List<NotificationEntity> findByUserIdOrderByCreatedAtDesc(String userId);
+}
 
-@RestController @RequestMapping("/api/notifications") class NotificationsController { private final NotificationsService service; NotificationsController(NotificationsService service){this.service=service;}
- @GetMapping @AllowedRoles({AppRole.BUYER,AppRole.PRODUCER,AppRole.ADMIN,AppRole.MODERATOR}) ApiResponse<List<NotificationDto>> list(@RequestParam String userId){return new ApiResponse<>(service.list(userId));}
- @PostMapping @AllowedRoles({AppRole.ADMIN,AppRole.MODERATOR}) ApiResponse<NotificationDto> create(@RequestBody NotificationDto dto){return new ApiResponse<>(service.create(dto));}}
+record NotificationDto(
+    String id,
+    String userId,
+    String type,
+    String title,
+    String description,
+    String actionPath,
+    Boolean isRead,
+    String createdAt
+) {}
+
+@Service
+public class NotificationsService {
+
+    private final NotificationRepository repo;
+    private final NotificationEventProducer eventProducer;
+    private final NotificationsSocketGateway socketGateway;
+
+    NotificationsService(
+        NotificationRepository repo,
+        NotificationEventProducer eventProducer,
+        NotificationsSocketGateway socketGateway
+    ) {
+        this.repo = repo;
+        this.eventProducer = eventProducer;
+        this.socketGateway = socketGateway;
+    }
+
+    public List<NotificationDto> list(String userId) {
+        return repo.findByUserIdOrderByCreatedAtDesc(userId)
+            .stream()
+            .map(this::toDto)
+            .toList();
+    }
+
+    public NotificationDto createAndDispatch(String userId, String type, String title, String description, String actionPath) {
+        NotificationEntity entity = new NotificationEntity();
+        entity.id = UUID.randomUUID().toString();
+        entity.userId = userId;
+        entity.type = type;
+        entity.title = title;
+        entity.description = description;
+        entity.actionPath = actionPath;
+        entity.isRead = Boolean.FALSE;
+        entity.createdAt = OffsetDateTime.now();
+        repo.save(entity);
+
+        NotificationDto created = toDto(entity);
+        socketGateway.push(created);
+        eventProducer.sendMailEvent(created);
+        return created;
+    }
+
+    public void markRead(String userId, String notificationId) {
+        repo.findById(notificationId)
+            .filter(entity -> entity.userId.equals(userId))
+            .ifPresent(entity -> {
+                entity.isRead = true;
+                repo.save(entity);
+            });
+    }
+
+    public void markAllRead(String userId) {
+        repo.findByUserIdOrderByCreatedAtDesc(userId).forEach(entity -> {
+            entity.isRead = true;
+            repo.save(entity);
+        });
+    }
+
+    private NotificationDto toDto(NotificationEntity entity) {
+        return new NotificationDto(
+            entity.id,
+            entity.userId,
+            entity.type,
+            entity.title,
+            entity.description,
+            entity.actionPath,
+            entity.isRead,
+            entity.createdAt.toString()
+        );
+    }
+}
+
+@RestController
+@RequestMapping("/api/notifications")
+class NotificationsController {
+
+    private final NotificationsService service;
+
+    NotificationsController(NotificationsService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
+    ApiResponse<List<NotificationDto>> list(@RequestParam String userId) {
+        return new ApiResponse<>(service.list(userId));
+    }
+
+    @PatchMapping("/{notificationId}/read")
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
+    ApiResponse<Boolean> markRead(@RequestParam String userId, @PathVariable String notificationId) {
+        service.markRead(userId, notificationId);
+        return new ApiResponse<>(Boolean.TRUE);
+    }
+
+    @PatchMapping("/read-all")
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
+    ApiResponse<Boolean> markAllRead(@RequestParam String userId) {
+        service.markAllRead(userId);
+        return new ApiResponse<>(Boolean.TRUE);
+    }
+}
