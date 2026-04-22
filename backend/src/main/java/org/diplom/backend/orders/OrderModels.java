@@ -18,7 +18,9 @@ class OrderEntity {
     public String status;
 }
 
-interface OrderRepository extends JpaRepository<OrderEntity, String> {}
+interface PurchaseOrderRepository extends JpaRepository<PurchaseOrderEntity, String> {
+    List<PurchaseOrderEntity> findByBuyerIdOrderByCreatedAtDesc(String buyerId);
+}
 
 record CheckoutItemRequest(
     String trackId,

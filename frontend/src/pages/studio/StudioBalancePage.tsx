@@ -1,27 +1,25 @@
 ﻿import { useMemo, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { addPayoutRequest, addTransactions } from '@/entities/order/model/order.slice';
+import { useAppSelector } from '@/app/providers/store/hooks';
 import {
-  selectAvailablePayoutByProducer,
-  selectGrossRevenueByProducer,
-  selectPendingPayoutByProducer,
-  selectRevenueByProducer,
-} from '@/entities/order/model/order.selectors';
+  useCreatePayoutRequestMutation,
+  useGetPayoutSnapshotQuery,
+} from '@/entities/payout/api/payouts.api';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 
 const PAYOUT_MIN_AMOUNT = 1000;
 
 export const StudioBalancePage = () => {
-  const dispatch = useAppDispatch();
   const user = useAppSelector(selectSessionUser);
-  const producerName = user?.displayName ?? '';
+  const producerId = user?.id ?? '';
 
-  const grossRevenue = useAppSelector(selectGrossRevenueByProducer(producerName));
-  const creditedRevenue = useAppSelector(selectRevenueByProducer(producerName));
-  const pendingPayout = useAppSelector(selectPendingPayoutByProducer(producerName));
-  const availableForPayout = useAppSelector(selectAvailablePayoutByProducer(producerName));
-
+  const { data: snapshot } = useGetPayoutSnapshotQuery(producerId, { skip: !producerId });
+  const [createPayoutRequest, { isLoading: isRequestLoading }] = useCreatePayoutRequestMutation();
   const [requestStatus, setRequestStatus] = useState<string | null>(null);
+
+  const grossRevenue = snapshot?.creditedRevenue ?? 0;
+  const creditedRevenue = snapshot?.creditedRevenue ?? 0;
+  const pendingPayout = snapshot?.pendingPayout ?? 0;
+  const availableForPayout = snapshot?.availablePayout ?? 0;
 
   const canRequestPayout = availableForPayout >= PAYOUT_MIN_AMOUNT;
   const payoutShortfall = useMemo(
@@ -29,43 +27,22 @@ export const StudioBalancePage = () => {
     [availableForPayout],
   );
 
-  const handleRequestPayout = () => {
-    if (!user || !canRequestPayout) {
+  const handleRequestPayout = async () => {
+    if (!user || !canRequestPayout || isRequestLoading) {
       return;
     }
 
-    const createdAt = new Date().toISOString();
-    const requestId = `payout-${Date.now()}`;
-    const requestAmount = availableForPayout;
-
-    dispatch(
-      addPayoutRequest({
-        id: requestId,
-        createdAt,
+    try {
+      const response = await createPayoutRequest({
         producerId: user.id,
-        producerDisplayName: user.displayName,
-        amount: requestAmount,
-        status: 'PENDING',
-      }),
-    );
+        amount: availableForPayout,
+        note: 'Payout requested by producer from studio balance page.',
+      }).unwrap();
 
-    dispatch(
-      addTransactions([
-        {
-          id: `txn-${requestId}`,
-          createdAt,
-          userId: user.id,
-          userDisplayName: user.displayName,
-          type: 'PAYOUT_REQUEST',
-          direction: 'DEBIT',
-          amount: requestAmount,
-          status: 'PENDING',
-          note: 'Payout request sent to financial review (mock boundary).',
-        },
-      ]),
-    );
-
-    setRequestStatus(`Payout request for ${requestAmount} tokens has been sent. Status: PENDING.`);
+      setRequestStatus(`Payout request for ${response.amount} tokens has been sent. Status: ${response.status}.`);
+    } catch {
+      setRequestStatus('Failed to send payout request. Please try again later.');
+    }
   };
 
   return (
@@ -98,8 +75,8 @@ export const StudioBalancePage = () => {
         <button
           className='button button--primary'
           type='button'
-          disabled={!canRequestPayout}
-          onClick={handleRequestPayout}
+          disabled={!canRequestPayout || isRequestLoading}
+          onClick={() => void handleRequestPayout()}
         >
           <span className='button__content'>
             <span className='button__label'>Request payout</span>
