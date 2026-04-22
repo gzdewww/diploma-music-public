@@ -9,6 +9,7 @@ public class TrackDtos {
         String id,
         String title,
         String producerDisplayName,
+        String producerId,
         List<String> genres,
         Integer bpm,
         String key,
@@ -24,6 +25,7 @@ public class TrackDtos {
     public record TrackLifecycleRequest(String lifecycleStatus) {}
 
     public record TrackCreateRequest(
+        String producerId,
         String title,
         Integer bpm,
         String key,

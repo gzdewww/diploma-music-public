@@ -16,6 +16,8 @@ public class TrackEntity {
     private String title;
     @Column(name = "producer_display_name")
     private String producerDisplayName;
+    @Column(name = "producer_id")
+    private String producerId;
     private String genres;
     private Integer bpm;
     @Column(name = "music_key")
@@ -40,6 +42,8 @@ public class TrackEntity {
     public void setTitle(String title) { this.title = title; }
     public String getProducerDisplayName() { return producerDisplayName; }
     public void setProducerDisplayName(String producerDisplayName) { this.producerDisplayName = producerDisplayName; }
+    public String getProducerId() { return producerId; }
+    public void setProducerId(String producerId) { this.producerId = producerId; }
     public String getGenres() { return genres; }
     public void setGenres(String genres) { this.genres = genres; }
     public Integer getBpm() { return bpm; }

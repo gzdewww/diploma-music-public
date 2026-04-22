@@ -1,17 +1,122 @@
 package org.diplom.backend.comments;
 
-import jakarta.persistence.*; import java.time.OffsetDateTime; import java.util.*;
-import org.diplom.backend.common.ApiResponse; import org.diplom.backend.security.*;
-import org.springframework.data.jpa.repository.JpaRepository; import org.springframework.stereotype.Service; import org.springframework.web.bind.annotation.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.diplom.backend.common.ApiResponse;
+import org.diplom.backend.security.AllowedRoles;
+import org.diplom.backend.security.AppRole;
+import org.diplom.backend.tracks.TrackRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
-@Entity @Table(name="comments") class CommentEntity { @Id public String id; public String trackId; public String parentId; public String authorId; public String authorRole; public String content; public OffsetDateTime createdAt; }
-interface CommentRepository extends JpaRepository<CommentEntity,String>{}
-record CommentDto(String id,String trackId,String parentId,String authorId,String authorRole,String content,String createdAt){}
+@Entity
+@Table(name = "comments")
+class CommentEntity {
+    @Id
+    public String id;
+    public String trackId;
+    public String parentId;
+    public String authorId;
+    public String authorRole;
+    public String content;
+    public OffsetDateTime createdAt;
+}
 
-@Service class CommentsService { private final CommentRepository repo; CommentsService(CommentRepository repo){this.repo=repo;}
- List<CommentDto> byTrack(String trackId){return repo.findAll().stream().filter(c->c.trackId.equals(trackId)).map(c->new CommentDto(c.id,c.trackId,c.parentId,c.authorId,c.authorRole,c.content,c.createdAt.toString())).toList();}
- CommentDto create(CommentDto dto){CommentEntity e=new CommentEntity(); e.id=UUID.randomUUID().toString(); e.trackId=dto.trackId(); e.parentId=dto.parentId(); e.authorId=dto.authorId(); e.authorRole=dto.authorRole(); e.content=dto.content(); e.createdAt=OffsetDateTime.now(); repo.save(e); return new CommentDto(e.id,e.trackId,e.parentId,e.authorId,e.authorRole,e.content,e.createdAt.toString());}}
+interface CommentRepository extends JpaRepository<CommentEntity, String> {
+    List<CommentEntity> findByTrackIdOrderByCreatedAtAsc(String trackId);
+}
 
-@RestController @RequestMapping("/api/comments") class CommentsController { private final CommentsService service; CommentsController(CommentsService service){this.service=service;}
- @GetMapping @AllowedRoles({AppRole.BUYER,AppRole.PRODUCER,AppRole.ADMIN,AppRole.MODERATOR}) ApiResponse<List<CommentDto>> byTrack(@RequestParam String trackId){return new ApiResponse<>(service.byTrack(trackId));}
- @PostMapping @AllowedRoles({AppRole.BUYER,AppRole.PRODUCER,AppRole.ADMIN}) ApiResponse<CommentDto> create(@RequestBody CommentDto dto){return new ApiResponse<>(service.create(dto));}}
+record CommentDto(String id, String trackId, String parentId, String authorId, String authorRole, String content, String createdAt) {}
+
+@Service
+class CommentsService {
+
+    private final CommentRepository repo;
+    private final TrackRepository tracks;
+
+    CommentsService(CommentRepository repo, TrackRepository tracks) {
+        this.repo = repo;
+        this.tracks = tracks;
+    }
+
+    List<CommentDto> byTrack(String trackId) {
+        return repo.findByTrackIdOrderByCreatedAtAsc(trackId).stream()
+            .map(c -> new CommentDto(c.id, c.trackId, c.parentId, c.authorId, c.authorRole, c.content, c.createdAt.toString()))
+            .toList();
+    }
+
+    CommentDto create(CommentDto dto) {
+        validateProducerReplyOwnership(dto);
+
+        CommentEntity entity = new CommentEntity();
+        entity.id = UUID.randomUUID().toString();
+        entity.trackId = dto.trackId();
+        entity.parentId = dto.parentId();
+        entity.authorId = dto.authorId();
+        entity.authorRole = dto.authorRole();
+        entity.content = dto.content();
+        entity.createdAt = OffsetDateTime.now();
+        repo.save(entity);
+
+        return new CommentDto(entity.id, entity.trackId, entity.parentId, entity.authorId, entity.authorRole, entity.content, entity.createdAt.toString());
+    }
+
+    private void validateProducerReplyOwnership(CommentDto dto) {
+        boolean producerReply = AppRole.PRODUCER.name().equalsIgnoreCase(dto.authorRole())
+            && dto.parentId() != null
+            && !dto.parentId().isBlank();
+
+        if (!producerReply) {
+            return;
+        }
+
+        CommentEntity parent = repo.findById(dto.parentId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parent comment not found"));
+        if (!parent.trackId.equals(dto.trackId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parent comment belongs to another track");
+        }
+
+        String trackOwnerId = tracks.findById(dto.trackId())
+            .map(t -> t.getProducerId())
+            .orElse(null);
+
+        if (trackOwnerId == null || !trackOwnerId.equals(dto.authorId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Producer can reply only to own track comments");
+        }
+    }
+}
+
+@RestController
+@RequestMapping("/api/comments")
+class CommentsController {
+
+    private final CommentsService service;
+
+    CommentsController(CommentsService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
+    ApiResponse<List<CommentDto>> byTrack(@RequestParam String trackId) {
+        return new ApiResponse<>(service.byTrack(trackId));
+    }
+
+    @PostMapping
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
+    ApiResponse<CommentDto> create(@RequestBody CommentDto dto) {
+        return new ApiResponse<>(service.create(dto));
+    }
+}
