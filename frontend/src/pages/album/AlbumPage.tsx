@@ -1,5 +1,5 @@
 ﻿import { useMemo } from 'react';
-import { FiMusic } from 'react-icons/fi';
+import { IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { Link, useParams } from 'react-router-dom';
 import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
@@ -16,7 +16,7 @@ export const AlbumPage = () => {
   const albumName = decodeURIComponent(params.albumSlug ?? '').trim();
 
   const catalogQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 250, sort: 'popular' });
-  const { state: playerState } = usePlayerController();
+  const { state: playerState } = usePlayerController({ enableLifecycle: false });
 
   const tracks = useMemo(() => {
     const source = catalogQuery.data?.items ?? [];
@@ -61,7 +61,7 @@ export const AlbumPage = () => {
   const producerName = coverTrack?.producerDisplayName ?? 'Various Producers';
 
   return (
-    <main className='page collection-page immersive-page' style={palette.styleVars}>
+    <main className='page collection-page immersive-page' style={palette.pageStyleVars}>
       <PageAudioAmbient
         isPlaying={isAlbumPlaying}
         accentRgb={palette.accentRgb}
@@ -101,6 +101,9 @@ export const AlbumPage = () => {
     </main>
   );
 };
+
+
+
 
 
 

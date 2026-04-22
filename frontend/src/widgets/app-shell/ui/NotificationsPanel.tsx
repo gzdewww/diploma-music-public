@@ -1,5 +1,16 @@
-﻿import { useAppSelector } from '@/app/providers/store/hooks';
-import { selectPurchases } from '@/entities/order/model/order.selectors';
+﻿import { useMemo, useState } from 'react';
+import { IoCheckmarkDone as FiCheckAll } from 'react-icons/io5';
+import { Link } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import {
+  selectNotificationTransportMode,
+  selectNotificationsSorted,
+  selectUnreadNotificationCount,
+} from '@/entities/notification/model/notification.selectors';
+import {
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/entities/notification/model/notification.slice';
 import { Drawer } from '@/shared/ui/drawer/Drawer';
 
 interface NotificationsPanelProps {
@@ -8,22 +19,120 @@ interface NotificationsPanelProps {
 }
 
 export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps) => {
-  const purchases = useAppSelector(selectPurchases);
+  const dispatch = useAppDispatch();
+  const notifications = useAppSelector(selectNotificationsSorted);
+  const unreadCount = useAppSelector(selectUnreadNotificationCount);
+  const transportMode = useAppSelector(selectNotificationTransportMode);
+  const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+
+  const visibleItems = useMemo(() => {
+    if (!showUnreadOnly) {
+      return notifications;
+    }
+
+    return notifications.filter((item) => !item.isRead);
+  }, [notifications, showUnreadOnly]);
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title='Уведомления' position='right'>
-      <div className='grid'>
-        {purchases.length === 0 ? (
-          <p className='page__subtitle'>Пока нет новых уведомлений.</p>
-        ) : (
-          purchases.slice(0, 6).map((purchase) => (
-            <article key={purchase.id} className='panel'>
-              <strong>Покупка на {purchase.total} ток.</strong>
-              <div className='page__subtitle'>{new Date(purchase.createdAt).toLocaleString('ru-RU')}</div>
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Уведомления${unreadCount > 0 ? ` (${unreadCount})` : ''}`}
+      position='right'
+      panelClassName='drawer-panel--glass'
+    >
+      <section className='notifications-panel'>
+        <div className='notifications-panel__toolbar'>
+          <button
+            type='button'
+            className={`button button--ghost button--toggle-state${showUnreadOnly ? ' is-active' : ''}`}
+            onClick={() => setShowUnreadOnly((previous) => !previous)}
+          >
+            <span className='button__content'>
+              <span className='button__label'>Только непрочитанные</span>
+            </span>
+          </button>
+
+          <button
+            type='button'
+            className='button button--ghost'
+            onClick={() => dispatch(markAllNotificationsRead())}
+            disabled={unreadCount === 0}
+          >
+            <span className='button__content'>
+              <span className='button__icon'>
+                <FiCheckAll aria-hidden='true' />
+              </span>
+              <span className='button__label'>Прочитать всё</span>
+            </span>
+          </button>
+        </div>
+
+        <p className='page__subtitle'>
+          {transportMode === 'REALTIME_READY'
+            ? 'Realtime transport подключен.'
+            : 'Realtime boundary: события формируются локально до подключения websocket.'}
+        </p>
+
+        <div className='notifications-panel__list'>
+          {visibleItems.length === 0 ? (
+            <article className='panel'>
+              <strong>Новых событий нет</strong>
+              <p className='page__subtitle'>Когда появятся реплаи, подписки или покупки, они будут здесь.</p>
             </article>
-          ))
-        )}
-      </div>
+          ) : (
+            visibleItems.map((item) => (
+              <article
+                key={item.id}
+                className={`notifications-panel__item${item.isRead ? '' : ' notifications-panel__item--unread'}`}
+              >
+                <button
+                  type='button'
+                  className='notifications-panel__item-main'
+                  onClick={() => dispatch(markNotificationRead(item.id))}
+                >
+                  <div className='notifications-panel__item-head'>
+                    <strong>{item.title}</strong>
+                    <small className='page__subtitle'>
+                      {new Date(item.createdAt).toLocaleString('ru-RU')}
+                    </small>
+                  </div>
+                  <p>{item.description}</p>
+                </button>
+
+                <div className='notifications-panel__item-actions'>
+                  {!item.isRead ? (
+                    <button
+                      type='button'
+                      className='button button--ghost'
+                      onClick={() => dispatch(markNotificationRead(item.id))}
+                    >
+                      <span className='button__content'>
+                        <span className='button__label'>Прочитано</span>
+                      </span>
+                    </button>
+                  ) : null}
+
+                  {item.actionPath ? (
+                    <Link
+                      className='button button--ghost'
+                      to={item.actionPath}
+                      onClick={() => {
+                        dispatch(markNotificationRead(item.id));
+                        onClose();
+                      }}
+                    >
+                      <span className='button__content'>
+                        <span className='button__label'>{item.actionLabel ?? 'Открыть'}</span>
+                      </span>
+                    </Link>
+                  ) : null}
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </section>
     </Drawer>
   );
 };

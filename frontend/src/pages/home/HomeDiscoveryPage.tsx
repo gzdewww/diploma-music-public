@@ -1,9 +1,15 @@
 ﻿import { useMemo, useState } from 'react';
-import { FiArrowRight, FiSearch } from 'react-icons/fi';
+import { IoArrowForward as FiArrowRight, IoSearch as FiSearch } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '@/app/providers/store/hooks';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
-import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
+import {
+  selectFollowedProducerKeySet,
+  selectFollowedProducerNames,
+  selectRecentFollowEvents,
+} from '@/entities/subscription/model/subscription.selectors';
+import { normalizeProducerFollowKey } from '@/entities/subscription/model/subscription.types';
+import { getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import { Input } from '@/shared/ui/input/Input';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 import { ErrorState } from '@/shared/ui/states/ErrorState';
@@ -13,10 +19,15 @@ import { TrackList } from '@/widgets/track-list/ui/TrackList';
 export const HomeDiscoveryPage = () => {
   const [query, setQuery] = useState('');
   const followedProducerNames = useAppSelector(selectFollowedProducerNames);
+  const followedProducerKeySet = useAppSelector(selectFollowedProducerKeySet);
+  const recentFollowEvents = useAppSelector(selectRecentFollowEvents(6));
 
   const trendingQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 12, sort: 'popular' });
   const newQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 12, sort: 'newest' });
-  const followedQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 100, sort: 'popular' }, { skip: followedProducerNames.length === 0 });
+  const followedQuery = useGetCatalogTracksQuery(
+    { page: 1, pageSize: 120, sort: 'newest' },
+    { skip: followedProducerNames.length === 0 },
+  );
   const liveSearchQuery = useGetCatalogTracksQuery(
     { page: 1, pageSize: 8, q: query, sort: 'popular' },
     { skip: query.trim().length < 2 },
@@ -39,9 +50,16 @@ export const HomeDiscoveryPage = () => {
 
   const followedTracks = useMemo(() => {
     const source = followedQuery.data?.items ?? [];
-    const followedSet = new Set(followedProducerNames);
-    return source.filter((track) => followedSet.has(track.producerDisplayName)).slice(0, 12);
-  }, [followedProducerNames, followedQuery.data?.items]);
+
+    return source
+      .filter((track) => followedProducerKeySet.has(normalizeProducerFollowKey(track.producerDisplayName)))
+      .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+      .slice(0, 12);
+  }, [followedProducerKeySet, followedQuery.data?.items]);
+
+  const followedReleaseHighlights = useMemo(() => {
+    return followedTracks.slice(0, 5);
+  }, [followedTracks]);
 
   return (
     <main className='page'>
@@ -142,6 +160,45 @@ export const HomeDiscoveryPage = () => {
         {followedProducerNames.length > 0 && !followedQuery.isLoading && followedTracks.length === 0 ? (
           <EmptyState title='Новых треков от подписок пока нет' />
         ) : null}
+
+        {followedReleaseHighlights.length > 0 ? (
+          <div className='panel followed-feed'>
+            <div className='followed-feed__head row row--between'>
+              <h3 className='page-section__title page-section__title--compact'>Лента подписок</h3>
+              <span className='page__subtitle'>Обновления продюсеров в порядке публикации</span>
+            </div>
+
+            <ul className='followed-feed__list'>
+              {followedReleaseHighlights.map((track) => (
+                <li key={track.id} className='followed-feed__item'>
+                  <Link to={getTrackPath(track.id)}>{track.title}</Link>
+                  <small>
+                    <Link to={getProducerPath(track.producerDisplayName)}>{track.producerDisplayName}</Link>
+                    {' • '}
+                    {new Date(track.createdAt).toLocaleDateString('ru-RU')}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {recentFollowEvents.length > 0 ? (
+          <div className='panel followed-feed-events'>
+            <h3 className='page-section__title page-section__title--compact'>События подписок</h3>
+            <ul>
+              {recentFollowEvents.map((event) => (
+                <li key={event.id}>
+                  <strong>{event.type === 'FOLLOWED' ? 'Подписка' : 'Отписка'}</strong>
+                  {' • '}
+                  {event.producerDisplayName}
+                  {' • '}
+                  <small>{new Date(event.createdAt).toLocaleString('ru-RU')}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       <section className='page-section panel'>
@@ -160,7 +217,3 @@ export const HomeDiscoveryPage = () => {
     </main>
   );
 };
-
-
-
-

@@ -9,6 +9,7 @@ interface DrawerProps {
   onClose: () => void;
   title?: string;
   position?: DrawerPosition;
+  panelClassName?: string;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export const Drawer = ({
   onClose,
   title,
   position = 'right',
+  panelClassName,
   children,
 }: DrawerProps) => {
   return (
@@ -26,7 +28,7 @@ export const Drawer = ({
           ref={(node) => {
             panelRef.current = node;
           }}
-          className={cn('drawer-panel', `drawer-panel--${position}`)}
+          className={cn('drawer-panel', `drawer-panel--${position}`, panelClassName)}
           role='dialog'
           aria-modal='true'
           aria-label={title}

@@ -1,6 +1,7 @@
 ﻿import { memo, useCallback } from 'react';
-import { FiEye, FiHeart, FiInfo, FiMusic } from 'react-icons/fi';
-import { FaBookmark, FaPauseCircle, FaPlayCircle, FaRegBookmark, FaRegHeart, FaHeart } from 'react-icons/fa';
+import { IoEye as FiEye, IoHeart as FiHeart, IoInformationCircle as FiInfo, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
+import { IoBookmark as FaBookmark, IoBookmark as FaRegBookmark, IoHeart as FaHeart, IoHeart as FaRegHeart } from 'react-icons/io5';
+import { PiPauseFill as FaPauseCircle, PiPlayFill as FaPlayCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import {
@@ -17,7 +18,6 @@ import { cn } from '@/shared/lib/cn';
 import { getAlbumPath, getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import { IconActionButton } from '@/shared/ui/button/IconActionButton';
 import { Card } from '@/shared/ui/card/Card';
-import { Tooltip } from '@/shared/ui/tooltip/Tooltip';
 
 export type TrackViewMode = 'cards' | 'list' | 'table';
 
@@ -94,7 +94,7 @@ const TrackCoverPlayOverlay = ({
     <button
       type='button'
       className={cn('track-cover-overlay', isCurrentTrackPlaying && 'track-cover-overlay--active')}
-      aria-label={isCurrentTrackPlaying ? `Пауза ${track.title}` : `Play ${track.title}`}
+      aria-label={isCurrentTrackPlaying ? `Пауза ${track.title}` : `Воспроизвести ${track.title}`}
       onClick={handleOverlayPlay}
     >
       {isCurrentTrackPlaying ? <FaPauseCircle aria-hidden='true' /> : <FaPlayCircle aria-hidden='true' />}
@@ -139,7 +139,7 @@ const TrackActions = memo(({
           <IconActionButton
             variant='primary'
             icon={isCurrentTrackPlaying ? <FaPauseCircle aria-hidden='true' /> : <FaPlayCircle aria-hidden='true' />}
-            label={isCurrentTrackPlaying ? `Пауза ${track.title}` : `Play ${track.title}`}
+            label={isCurrentTrackPlaying ? `Пауза ${track.title}` : `Воспроизвести ${track.title}`}
             onClick={handlePlay}
           />
         ) : null}
@@ -172,35 +172,49 @@ const TrackActions = memo(({
         ) : null}
       </div>
 
-      <Tooltip content='Открыть страницу трека'>
-        <Link
-          className={cn('action-link', !detailsCompact && 'action-link--with-label')}
-          to={getTrackPath(track.id)}
-          aria-label={`Открыть детали ${track.title}`}
-          onClick={() => dispatch(registerTrackView(track.id))}
-        >
-          <FiInfo aria-hidden='true' />
-          {!detailsCompact ? <span>Детали</span> : null}
-        </Link>
-      </Tooltip>
+      <Link
+        className={cn('action-link', !detailsCompact && 'action-link--with-label')}
+        to={getTrackPath(track.id)}
+        aria-label={`Открыть детали ${track.title}`}
+        onClick={() => dispatch(registerTrackView(track.id))}
+      >
+        <FiInfo aria-hidden='true' />
+        {!detailsCompact ? <span>Детали</span> : null}
+      </Link>
     </div>
   );
 });
 
 TrackActions.displayName = 'TrackActions';
 
+const lifecycleStatusLabels: Record<TrackSummary['lifecycleStatus'], string> = {
+  DRAFT: 'Черновик',
+  PUBLISHED: '',
+  HIDDEN: 'Скрыт',
+  ARCHIVED: 'Архив',
+};
+
 const TrackStateBadge = ({ track }: { track: TrackSummary }) => {
   const isExclusiveSold = useAppSelector(selectHasExclusiveSaleForTrack(track.id));
 
-  if (track.isArchived) {
-    return <span className='badge badge--warning'>Архив</span>;
-  }
-
   if (isExclusiveSold) {
-    return <span className='badge badge--danger'>Exclusive sold</span>;
+    return <span className='badge badge--danger'>Exclusive продан</span>;
   }
 
-  return null;
+  if (track.lifecycleStatus === 'ARCHIVED' || track.isArchived) {
+    return <span className='badge badge--danger'>Архив</span>;
+  }
+
+  if (track.lifecycleStatus === 'HIDDEN') {
+    return <span className='badge badge--warning'>Скрыт</span>;
+  }
+
+  if (track.lifecycleStatus === 'DRAFT') {
+    return <span className='badge'>Черновик</span>;
+  }
+
+  const fallback = lifecycleStatusLabels[track.lifecycleStatus];
+  return fallback ? <span className='badge'>{fallback}</span> : null;
 };
 
 const TrackCardItem = memo(({
@@ -302,13 +316,13 @@ const TrackListItem = memo(({
       </div>
 
       <div className='track-row__info'>
-        <div className='row row--between'>
+        <div className='track-row__headline'>
           <Link className='track-row__title track-card__title-link' to={getTrackPath(track.id)}>
             {track.title}
           </Link>
           <span className='track-row__price'>от {formatPrice(track.prices.basic)}</span>
         </div>
-        <div className='row row--between'>
+        <div className='track-row__subline'>
           <Link className='track-card__producer-link page__subtitle' to={getProducerPath(track.producerDisplayName)}>
             {track.producerDisplayName}
           </Link>
@@ -382,11 +396,11 @@ const TrackTableRow = memo(({
             />
           </div>
 
-          <div>
+          <div className='track-table__identity'>
             <Link className='track-table__title track-card__title-link' to={getTrackPath(track.id)}>
               {track.title}
             </Link>
-            <div>
+            <div className='track-table__producer'>
               <Link className='track-card__producer-link page__subtitle' to={getProducerPath(track.producerDisplayName)}>
                 {track.producerDisplayName}
               </Link>
@@ -394,11 +408,11 @@ const TrackTableRow = memo(({
           </div>
         </div>
       </td>
-      <td className='track-table__cell' data-label='Жанр'>{track.genres[0] ?? 'Жанр'}</td>
-      <td className='track-table__cell' data-label='BPM'>{track.bpm}</td>
-      <td className='track-table__cell' data-label='Ключ'>{track.key}</td>
-      <td className='track-table__cell' data-label='Лайки'>{track.likes + (liked ? 1 : 0)}</td>
-      <td className='track-table__cell' data-label='Цена'>{formatPrice(track.prices.basic)}</td>
+      <td className='track-table__cell' data-label='Жанр'><span className='track-table__value'>{track.genres[0] ?? 'Жанр'}</span></td>
+      <td className='track-table__cell' data-label='BPM'><span className='track-table__value'>{track.bpm}</span></td>
+      <td className='track-table__cell' data-label='Ключ'><span className='track-table__value'>{track.key}</span></td>
+      <td className='track-table__cell' data-label='Лайки'><span className='track-table__value'>{track.likes + (liked ? 1 : 0)}</span></td>
+      <td className='track-table__cell' data-label='Цена'><span className='track-table__value track-table__value--price'>{formatPrice(track.prices.basic)}</span></td>
       <td className='track-table__cell track-table__cell--actions' data-label='Действия'>
         <TrackActions
           className='track-table__actions'
@@ -468,7 +482,7 @@ const TrackTable = ({
 };
 
 export const TrackList = ({ tracks, viewMode = 'cards', onOpenQuickView }: TrackListProps) => {
-  const { playTrack, togglePlayback, state } = usePlayerController();
+  const { playTrack, togglePlayback, state } = usePlayerController({ enableLifecycle: false });
 
   const handlePlayTrack = useCallback(
     (track: TrackSummary, queue: TrackSummary[]) => playTrack(track, queue),
@@ -527,3 +541,13 @@ export const TrackList = ({ tracks, viewMode = 'cards', onOpenQuickView }: Track
     </div>
   );
 };
+
+
+
+
+
+
+
+
+
+

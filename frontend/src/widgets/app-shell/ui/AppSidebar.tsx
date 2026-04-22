@@ -1,20 +1,21 @@
-﻿import { type ReactNode, useMemo } from 'react';
+﻿import { type ReactNode } from 'react';
 import {
-  FiBell,
-  FiCompass,
-  FiCreditCard,
-  FiHeadphones,
-  FiHome,
-  FiMusic,
-  FiSearch,
-  FiShoppingCart,
-  FiStar,
-  FiTrendingUp,
-  FiUpload,
-  FiUser,
-  FiUsers,
-  FiX,
-} from 'react-icons/fi';
+  IoCard as FiCreditCard,
+  IoCart as FiShoppingCart,
+  IoChatbubbleEllipses as FiMessageCircle,
+  IoCloseSharp as FiX,
+  IoCloudUpload as FiUpload,
+  IoCompass as FiCompass,
+  IoHeadset as FiHeadphones,
+  IoHome as FiHome,
+  IoMusicalNotesSharp as FiMusic,
+  IoNotifications as FiBell,
+  IoPeople as FiUsers,
+  IoPerson as FiUser,
+  IoSearch as FiSearch,
+  IoStar as FiStar,
+  IoTrendingUp as FiTrendingUp,
+} from 'react-icons/io5';
 import { NavLink } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { selectCartCount, selectCartTotal } from '@/entities/cart/model/cart.selectors';
@@ -22,12 +23,16 @@ import {
   selectFavoriteTrackIds,
   selectLikedTrackIds,
 } from '@/entities/engagement/model/engagement.selectors';
+import { selectUnreadMessagesTotal } from '@/entities/message/model/message.selectors';
+import { selectUnreadNotificationCount } from '@/entities/notification/model/notification.selectors';
 import { selectPurchaseCount } from '@/entities/order/model/order.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import type { AppRole } from '@/entities/session/model/session.types';
 import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
+import { selectSessionUserProfile } from '@/entities/user/model/userProfile.selectors';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button/Button';
+import { UserAvatar } from '@/shared/ui/user-avatar/UserAvatar';
 import {
   getWorkspaceNavItems,
   publicNavItems,
@@ -61,6 +66,7 @@ const resolveSidebarIcon = (to: string): ReactNode => {
   if (to === '/catalog') return <FiCompass aria-hidden='true' />;
   if (to === '/producers') return <FiUsers aria-hidden='true' />;
   if (to === '/profile') return <FiUser aria-hidden='true' />;
+  if (to === '/messages') return <FiMessageCircle aria-hidden='true' />;
   if (to === '/cart') return <FiShoppingCart aria-hidden='true' />;
   if (to === '/checkout') return <FiCreditCard aria-hidden='true' />;
   if (to === '/studio') return <FiTrendingUp aria-hidden='true' />;
@@ -74,24 +80,11 @@ const resolveSidebarIcon = (to: string): ReactNode => {
   return <FiCompass aria-hidden='true' />;
 };
 
-const getUserInitials = (displayName: string) => {
-  const parts = displayName
-    .split(' ')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .slice(0, 2);
-
-  if (parts.length === 0) {
-    return 'U';
-  }
-
-  return parts.map((part) => part[0]?.toUpperCase() ?? '').join('');
-};
-
 export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
   const dispatch = useAppDispatch();
 
   const user = useAppSelector(selectSessionUser);
+  const sessionProfile = useAppSelector(selectSessionUserProfile);
   const workspaceItems = getWorkspaceNavItems(user?.role);
 
   const cartCount = useAppSelector(selectCartCount);
@@ -100,11 +93,9 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
   const favoriteCount = useAppSelector(selectFavoriteTrackIds).length;
   const followedCount = useAppSelector(selectFollowedProducerNames).length;
   const purchaseCount = useAppSelector(selectPurchaseCount);
+  const unreadNotifications = useAppSelector(selectUnreadNotificationCount);
+  const unreadMessages = useAppSelector(selectUnreadMessagesTotal(user?.id ?? ''));
 
-  const userInitials = useMemo(
-    () => (user ? getUserInitials(user.displayName) : 'GM'),
-    [user],
-  );
   const isBackOffice = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
 
   const triggerAction = (actionCreator: () => { type: string }) => {
@@ -122,79 +113,160 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
       />
 
       <aside className={cn('app-sidebar', isOpen && 'app-sidebar--open')}>
-        <div className='app-sidebar__header'>
-          <strong>Workspace</strong>
-          <Button
-            type='button'
-            variant='ghost'
-            iconOnly
-            startIcon={<FiX aria-hidden='true' />}
-            aria-label='Закрыть меню'
-            className='app-sidebar__close'
-            onClick={onClose}
-          />
-        </div>
-
-        <section className='app-sidebar__profile'>
-          {user ? (
-            <>
-              <div className='app-sidebar__profile-head'>
-                <span className='app-sidebar__avatar' aria-hidden='true'>
-                  {userInitials}
-                </span>
-                <div className='app-sidebar__profile-meta'>
-                  <strong>{user.displayName}</strong>
-                  <small>{roleLabels[user.role]}</small>
-                </div>
-              </div>
-
-              <div className='app-sidebar__profile-balance'>
-                <span>Баланс</span>
-                <strong>{user.tokenBalance} ток.</strong>
-              </div>
-            </>
-          ) : (
-            <div className='app-sidebar__profile-meta'>
-              <strong>Гостевой режим</strong>
-              <small>Войдите, чтобы открыть личные разделы.</small>
-            </div>
-          )}
-        </section>
-
-        <section className='app-sidebar__section'>
-          <small className='app-sidebar__section-title'>Signals</small>
-          <nav className='app-sidebar__metrics'>
-            <NavLink to='/cart' className={metricLinkClassName} onClick={onClose}>
-              <span>Корзина</span>
-              <strong>{cartCount} · {cartTotal}</strong>
-            </NavLink>
-
-            <NavLink to='/profile' className={metricLinkClassName} onClick={onClose}>
-              <span>Избранное</span>
-              <strong>{favoriteCount}</strong>
-            </NavLink>
-
-            <NavLink to='/profile' className={metricLinkClassName} onClick={onClose}>
-              <span>Лайки</span>
-              <strong>{likedCount}</strong>
-            </NavLink>
-
-            <NavLink
-              to={isBackOffice ? '/moderation' : '/producers'}
-              className={metricLinkClassName}
+        <div className='app-sidebar__surface'>
+          <div className='app-sidebar__header'>
+            <strong>Рабочее пространство</strong>
+            <Button
+              type='button'
+              variant='ghost'
+              iconOnly
+              startIcon={<FiX aria-hidden='true' />}
+              aria-label='Закрыть меню'
+              className='app-sidebar__close'
               onClick={onClose}
-            >
-              <span>{isBackOffice ? 'Заявки' : 'Подписки'}</span>
-              <strong>{isBackOffice ? purchaseCount : followedCount}</strong>
-            </NavLink>
-          </nav>
-        </section>
+            />
+          </div>
 
-        {workspaceItems.length > 0 ? (
+          <section className='app-sidebar__profile'>
+            {user ? (
+              <>
+                <div className='app-sidebar__profile-head'>
+                  <UserAvatar
+                    size='md'
+                    className='app-sidebar__avatar'
+                    displayName={sessionProfile?.displayName ?? user.displayName}
+                    avatarUrl={sessionProfile?.avatarUrl ?? user.avatarUrl ?? null}
+                  />
+                  <div className='app-sidebar__profile-meta'>
+                    <strong>{sessionProfile?.displayName ?? user.displayName}</strong>
+                    <small>{roleLabels[user.role]}</small>
+                  </div>
+                </div>
+
+                <div className='app-sidebar__profile-balance'>
+                  <span>Баланс</span>
+                  <strong>{user.tokenBalance} ток.</strong>
+                </div>
+              </>
+            ) : (
+              <div className='app-sidebar__profile-meta'>
+                <strong>Гостевой режим</strong>
+                <small>Войдите, чтобы открыть личные разделы.</small>
+              </div>
+            )}
+          </section>
+
           <section className='app-sidebar__section'>
-            <small className='app-sidebar__section-title'>Навигация</small>
+            <small className='app-sidebar__section-title'>Сигналы</small>
+            <nav className='app-sidebar__metrics'>
+              <NavLink to='/cart' className={metricLinkClassName} onClick={onClose}>
+                <span>Корзина</span>
+                <strong>
+                  {cartCount} · {cartTotal}
+                </strong>
+              </NavLink>
+
+              <NavLink to='/profile' className={metricLinkClassName} onClick={onClose}>
+                <span>Избранное</span>
+                <strong>{favoriteCount}</strong>
+              </NavLink>
+
+              <NavLink to='/profile' className={metricLinkClassName} onClick={onClose}>
+                <span>Лайки</span>
+                <strong>{likedCount}</strong>
+              </NavLink>
+
+              <NavLink
+                to={isBackOffice ? '/moderation' : '/producers'}
+                className={metricLinkClassName}
+                onClick={onClose}
+              >
+                <span>{isBackOffice ? 'Заявки' : 'Подписки'}</span>
+                <strong>{isBackOffice ? purchaseCount : followedCount}</strong>
+              </NavLink>
+
+              {user ? (
+                <NavLink to='/messages' className={metricLinkClassName} onClick={onClose}>
+                  <span>Сообщения</span>
+                  <strong>{unreadMessages}</strong>
+                </NavLink>
+              ) : null}
+
+              <button
+                type='button'
+                className='app-sidebar__metric-link'
+                onClick={() => triggerAction(toggleNotifications)}
+              >
+                <span>Уведомления</span>
+                <strong>{unreadNotifications}</strong>
+              </button>
+            </nav>
+          </section>
+
+          {workspaceItems.length > 0 ? (
+            <section className='app-sidebar__section'>
+              <small className='app-sidebar__section-title'>Навигация</small>
+              <nav className='app-sidebar__nav'>
+                {workspaceItems.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={sidebarLinkClassName}
+                    onClick={onClose}
+                  >
+                    <span className='app-sidebar__link-label'>
+                      {resolveSidebarIcon(item.to)}
+                      <span>{item.label}</span>
+                    </span>
+
+                    {item.hint ? (
+                      <small className='app-sidebar__link-hint'>{item.hint}</small>
+                    ) : null}
+                  </NavLink>
+                ))}
+              </nav>
+            </section>
+          ) : null}
+
+          <section className='app-sidebar__section'>
+            <small className='app-sidebar__section-title'>Действия</small>
+            <div className='app-sidebar__quick-actions'>
+              <Button
+                type='button'
+                variant='ghost'
+                startIcon={<FiSearch aria-hidden='true' />}
+                className='app-sidebar__quick-action'
+                onClick={() => triggerAction(toggleGlobalSearch)}
+              >
+                Открыть поиск
+              </Button>
+
+              <Button
+                type='button'
+                variant='ghost'
+                startIcon={<FiShoppingCart aria-hidden='true' />}
+                className='app-sidebar__quick-action'
+                onClick={() => triggerAction(toggleQuickCart)}
+              >
+                Быстрая корзина
+              </Button>
+
+              <Button
+                type='button'
+                variant='ghost'
+                startIcon={<FiBell aria-hidden='true' />}
+                className='app-sidebar__quick-action'
+                onClick={() => triggerAction(toggleNotifications)}
+              >
+                Уведомления
+              </Button>
+            </div>
+          </section>
+
+          <section className='app-sidebar__section app-sidebar__section--mobile-only'>
+            <small className='app-sidebar__section-title'>Маркетплейс</small>
             <nav className='app-sidebar__nav'>
-              {workspaceItems.map((item) => (
+              {publicNavItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -205,69 +277,11 @@ export const AppSidebar = ({ isOpen, onClose }: AppSidebarProps) => {
                     {resolveSidebarIcon(item.to)}
                     <span>{item.label}</span>
                   </span>
-
-                  {item.hint ? (
-                    <small className='app-sidebar__link-hint'>{item.hint}</small>
-                  ) : null}
                 </NavLink>
               ))}
             </nav>
           </section>
-        ) : null}
-
-        <section className='app-sidebar__section'>
-          <small className='app-sidebar__section-title'>Actions</small>
-          <div className='app-sidebar__quick-actions'>
-            <Button
-              type='button'
-              variant='ghost'
-              startIcon={<FiSearch aria-hidden='true' />}
-              className='app-sidebar__quick-action'
-              onClick={() => triggerAction(toggleGlobalSearch)}
-            >
-              Открыть поиск
-            </Button>
-
-            <Button
-              type='button'
-              variant='ghost'
-              startIcon={<FiShoppingCart aria-hidden='true' />}
-              className='app-sidebar__quick-action'
-              onClick={() => triggerAction(toggleQuickCart)}
-            >
-              Быстрая корзина
-            </Button>
-
-            <Button
-              type='button'
-              variant='ghost'
-              startIcon={<FiBell aria-hidden='true' />}
-              className='app-sidebar__quick-action'
-              onClick={() => triggerAction(toggleNotifications)}
-            >
-              Уведомления
-            </Button>
-          </div>
-        </section>
-
-        <section className='app-sidebar__section app-sidebar__section--mobile-only'>
-          <small className='app-sidebar__section-title'>Marketplace</small>
-          <nav className='app-sidebar__nav'>
-            {publicNavItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={sidebarLinkClassName}
-                onClick={onClose}
-              >
-                <span className='app-sidebar__link-label'>
-                  {resolveSidebarIcon(item.to)}
-                  <span>{item.label}</span>
-                </span>
-              </NavLink>
-            ))}
-          </nav>
-        </section>
+        </div>
       </aside>
     </>
   );

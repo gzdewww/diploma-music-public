@@ -1,5 +1,5 @@
 ﻿import { useCallback } from 'react';
-import { FiShoppingCart } from 'react-icons/fi';
+import { IoCart as FiShoppingCart } from 'react-icons/io5';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
@@ -81,3 +81,4 @@ export const AddToCartButton = ({
     </Button>
   );
 };
+

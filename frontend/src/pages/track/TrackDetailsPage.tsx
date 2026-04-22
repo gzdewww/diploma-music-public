@@ -14,8 +14,10 @@ import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { useGetCatalogTracksQuery, useGetTrackByIdQuery } from '@/entities/track/api/tracks.api';
 import { useCoverPalette } from '@/shared/lib/palette/useCoverPalette';
+import { CoverViewerModal } from '@/shared/ui/cover-viewer/CoverViewerModal';
 import { ErrorState } from '@/shared/ui/states/ErrorState';
 import { LoadingState } from '@/shared/ui/states/LoadingState';
+import { PageAudioAmbient } from '@/widgets/ambient/ui/PageAudioAmbient';
 import { resolveLicensePrice } from '@/widgets/track-product/model/licenseComparison';
 import { CommentsSection } from '@/widgets/track-product/ui/CommentsSection';
 import { LicenseComparison } from '@/widgets/track-product/ui/LicenseComparison';
@@ -24,11 +26,8 @@ import { ProducerCompactCard } from '@/widgets/track-product/ui/ProducerCompactC
 import { ProductStateBanner } from '@/widgets/track-product/ui/ProductStateBanner';
 import { PurchasePanel } from '@/widgets/track-product/ui/PurchasePanel';
 import { RelatedTracksSection } from '@/widgets/track-product/ui/RelatedTracksSection';
-import { StickySummaryBar } from '@/widgets/track-product/ui/StickySummaryBar';
 import { TrackHero } from '@/widgets/track-product/ui/TrackHero';
-import { PageAudioAmbient } from '@/widgets/ambient/ui/PageAudioAmbient';
-
-const DESKTOP_MEDIA_QUERY = '(min-width: 64rem)';
+import { ReportIssueButton } from '@/features/report/create-report/ui/ReportIssueButton';
 
 export const TrackDetailsPage = () => {
   const params = useParams<{ trackId: string }>();
@@ -38,7 +37,7 @@ export const TrackDetailsPage = () => {
   const navigate = useNavigate();
 
   const [selectedLicense, setSelectedLicense] = useState<LicenseType>('BASIC');
-  const [isStickyVisible, setIsStickyVisible] = useState(false);
+  const [isCoverViewerOpen, setIsCoverViewerOpen] = useState(false);
 
   const currentUser = useAppSelector(selectSessionUser);
   const liked = useAppSelector(selectIsTrackLiked(trackId));
@@ -58,7 +57,7 @@ export const TrackDetailsPage = () => {
     state: playerState,
     playTrack,
     togglePlayback,
-  } = usePlayerController();
+  } = usePlayerController({ enableLifecycle: false });
 
   const track = trackQuery.data;
 
@@ -71,22 +70,6 @@ export const TrackDetailsPage = () => {
       dispatch(registerTrackView(trackId));
     }
   }, [dispatch, trackId]);
-
-  useEffect(() => {
-    const updateStickyVisibility = () => {
-      const isDesktop = window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
-      setIsStickyVisible(isDesktop && window.scrollY > window.innerHeight * 0.42);
-    };
-
-    updateStickyVisibility();
-    window.addEventListener('scroll', updateStickyVisibility, { passive: true });
-    window.addEventListener('resize', updateStickyVisibility);
-
-    return () => {
-      window.removeEventListener('scroll', updateStickyVisibility);
-      window.removeEventListener('resize', updateStickyVisibility);
-    };
-  }, []);
 
   if (trackQuery.isLoading) {
     return (
@@ -104,14 +87,14 @@ export const TrackDetailsPage = () => {
     );
   }
 
-  const isUnavailable = track.isArchived || isExclusiveSold;
+  const isHiddenLifecycle = track.lifecycleStatus === 'HIDDEN' || track.lifecycleStatus === 'DRAFT';
+  const isUnavailable = track.isArchived || isExclusiveSold || isHiddenLifecycle;
   const selectedPrice = resolveLicensePrice(selectedLicense, track.prices);
 
   const isCurrentTrackPlaying =
     playerState.currentTrack?.id === track.id && playerState.status === 'playing';
 
   const likesCount = track.likes + (liked ? 1 : 0);
-  const favoriteCount = favorited ? 1 : 0;
 
   const addSelectedLicenseToCart = () => {
     dispatch(
@@ -141,7 +124,7 @@ export const TrackDetailsPage = () => {
   };
 
   return (
-    <main className='page track-page immersive-page' style={palette.styleVars}>
+    <main className='page track-page immersive-page' style={palette.pageStyleVars}>
       <PageAudioAmbient
         isPlaying={isCurrentTrackPlaying}
         accentRgb={palette.accentRgb}
@@ -150,6 +133,7 @@ export const TrackDetailsPage = () => {
 
       <ProductStateBanner
         isArchived={track.isArchived}
+        isHidden={isHiddenLifecycle}
         isExclusiveSold={isExclusiveSold}
         isUnavailable={isUnavailable}
         requiresBuyerAccess={!currentUser}
@@ -162,14 +146,23 @@ export const TrackDetailsPage = () => {
               track={track}
               likesCount={likesCount}
               viewsCount={views}
-              favoriteCount={favoriteCount}
               liked={liked}
               favorited={favorited}
               isPlaying={isCurrentTrackPlaying}
               onTogglePlay={handleHeroTogglePlayback}
               onToggleLike={() => dispatch(toggleLike(track.id))}
               onToggleFavorite={() => dispatch(toggleFavorite(track.id))}
+              onOpenCover={() => setIsCoverViewerOpen(true)}
             />
+
+            <div className='row track-scene__report-row'>
+              <ReportIssueButton
+                targetType='TRACK'
+                targetId={track.id}
+                targetLabel={`${track.title} — ${track.producerDisplayName}`}
+                buttonLabel='Репорт по треку'
+              />
+            </div>
           </section>
 
           <LicenseComparison
@@ -185,7 +178,7 @@ export const TrackDetailsPage = () => {
 
           {relatedTracks.length > 0 ? <RelatedTracksSection tracks={relatedTracks} /> : null}
 
-          <CommentsSection />
+          <CommentsSection trackId={track.id} producerDisplayName={track.producerDisplayName} />
         </div>
 
         <aside className='track-product-layout__aside'>
@@ -199,20 +192,14 @@ export const TrackDetailsPage = () => {
         </aside>
       </section>
 
-      <StickySummaryBar
-        visible={isStickyVisible}
+      <CoverViewerModal
+        isOpen={isCoverViewerOpen}
+        onClose={() => setIsCoverViewerOpen(false)}
+        imageUrl={track.coverUrl}
         title={track.title}
-        selectedLicense={selectedLicense}
-        selectedPrice={selectedPrice}
-        isUnavailable={isUnavailable || !currentUser}
-        onBuyNow={handleBuyNow}
+        subtitle={track.producerDisplayName}
       />
     </main>
   );
 };
-
-
-
-
-
 

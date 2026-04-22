@@ -1,22 +1,21 @@
 ﻿.track-page {
   gap: var(--space-4);
-  --track-accent: rgb(var(--track-accent-rgb, var(--dynamic-rgb, 199 163 106)));
-  --track-accent-soft: rgb(var(--track-accent-soft-rgb, var(--dynamic-soft-rgb, 231 210 174)));
-  --track-accent-strong: rgb(var(--track-accent-strong-rgb, 238 222 194));
-  --track-glow: rgb(var(--track-glow-rgb, 213 184 140));
-  --track-surface: rgb(var(--track-surface-rgb, 24 25 29));
-  --track-border: rgb(var(--track-border-rgb, 72 62 51));
-  --track-interactive: rgb(var(--track-interactive-rgb, 45 39 32));
-  --track-interactive-hover: rgb(var(--track-interactive-hover-rgb, 76 63 49));
-  --track-interactive-active: rgb(var(--track-interactive-active-rgb, 102 84 64));
-  --track-focus: rgb(var(--track-focus-rgb, 225 201 164));
+  --track-accent: rgb(var(--track-accent-rgb, var(--page-accent-rgb, var(--app-accent-rgb, 199 163 106))));
+  --track-accent-soft: rgb(var(--track-accent-soft-rgb, var(--page-accent-soft-rgb, var(--app-accent-soft-rgb, 231 210 174))));
+  --track-accent-strong: rgb(var(--track-accent-strong-rgb, var(--page-accent-strong-rgb, var(--app-accent-strong-rgb, 238 222 194))));
+  --track-glow: rgb(var(--track-glow-rgb, var(--page-glow-rgb, var(--app-glow-rgb, 213 184 140))));
+  --track-surface: rgb(var(--track-surface-rgb, var(--page-surface-tint-rgb, var(--app-surface-tint-rgb, 24 25 29))));
+  --track-border: rgb(var(--track-border-rgb, var(--page-border-tint-rgb, var(--app-border-tint-rgb, 72 62 51))));
+  --track-interactive: rgb(var(--track-interactive-rgb, var(--page-interactive-rgb, var(--app-interactive-rgb, 45 39 32))));
+  --track-interactive-hover: rgb(var(--track-interactive-hover-rgb, var(--page-interactive-hover-rgb, var(--app-interactive-hover-rgb, 76 63 49))));
+  --track-interactive-active: rgb(var(--track-interactive-active-rgb, var(--page-interactive-active-rgb, var(--app-interactive-active-rgb, 102 84 64))));
+  --track-focus: rgb(var(--track-focus-rgb, var(--page-focus-rgb, var(--app-focus-rgb, 225 201 164))));
+  --track-solid-surface: color-mix(in srgb, var(--track-surface) 64%, var(--card));
 }
 
 .immersive-page {
   position: relative;
   isolation: isolate;
-  --dynamic-rgb: 199 163 106;
-  --dynamic-soft-rgb: 231 210 174;
 }
 
 .immersive-page::before {
@@ -28,8 +27,8 @@
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(circle at 14% 12%, rgb(var(--track-accent-rgb, var(--dynamic-rgb)) / 0.24), transparent 48%),
-    radial-gradient(circle at 82% 17%, rgb(var(--track-accent-soft-rgb, var(--dynamic-soft-rgb)) / 0.2), transparent 44%),
+    radial-gradient(circle at 14% 12%, rgb(var(--page-accent-rgb, var(--app-accent-rgb)) / 0.24), transparent 48%),
+    radial-gradient(circle at 82% 17%, rgb(var(--page-accent-soft-rgb, var(--app-accent-soft-rgb)) / 0.2), transparent 44%),
     linear-gradient(180deg, rgb(9 9 9 / 0), rgb(9 9 9 / 0.12) 58%, rgb(9 9 9 / 0.2) 100%);
 }
 
@@ -47,6 +46,7 @@
   --ambient-bloom: 0.2;
   --ambient-corridor: 0.42;
   --ambient-vignette: 0.62;
+  --ambient-pulse: 0.18;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
@@ -83,7 +83,7 @@
     ),
     radial-gradient(
       56% 32% at 50% 24%,
-      rgb(var(--track-accent-rgb, var(--dynamic-rgb)) / calc(var(--ambient-bloom) * 0.44)) 0%,
+      rgb(var(--page-accent-rgb, var(--app-accent-rgb)) / calc(var(--ambient-bloom) * 0.44)) 0%,
       transparent 100%
     );
 }
@@ -109,6 +109,42 @@
 .page-audio-ambient__layer--near {
   opacity: 0.86;
 }
+.page-audio-ambient__post {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.page-audio-ambient__post--scan {
+  background: radial-gradient(
+    circle at center,
+    rgb(255 255 255 / calc(var(--display-grid-alpha) + 0.024)) 0 calc(var(--display-grid-dot-size) * 0.74),
+    transparent calc(var(--display-grid-dot-size) * 0.76)
+  );
+  background-size: var(--display-grid-cell-size) var(--display-grid-cell-size);
+  background-position: 0 0;
+  mix-blend-mode: screen;
+  opacity: calc(0.34 + var(--ambient-energy) * 0.18);
+}
+
+.page-audio-ambient__post--phosphor {
+  background:
+    radial-gradient(110% 82% at 50% 44%, transparent 0%, rgb(7 7 8 / 0.34) 66%, rgb(7 7 8 / 0.58) 100%),
+    radial-gradient(
+      56% 34% at 50% 24%,
+      rgb(var(--page-accent-soft-rgb, var(--app-accent-soft-rgb)) / calc(0.06 + var(--ambient-pulse) * 0.08)) 0%,
+      transparent 100%
+    );
+  opacity: 0.82;
+}
+
+.page-audio-ambient__post--chroma {
+  background:
+    linear-gradient(102deg, transparent 0%, rgb(var(--page-accent-rgb, var(--app-accent-rgb)) / 0.06) 42%, transparent 74%),
+    linear-gradient(258deg, transparent 0%, rgb(var(--page-accent-soft-rgb, var(--app-accent-soft-rgb)) / 0.05) 38%, transparent 70%);
+  filter: blur(0.5rem);
+  opacity: calc(0.14 + var(--ambient-energy) * 0.14);
+}
 
 .track-product-layout {
   display: grid;
@@ -123,7 +159,7 @@
 
 .track-product-layout__aside {
   position: sticky;
-  inset-block-start: var(--app-sticky-top-offset, calc(var(--header-height) + var(--space-5)));
+  inset-block-start: var(--app-sticky-top-offset);
   align-self: start;
   display: grid;
   gap: var(--space-4);
@@ -150,15 +186,15 @@
 }
 
 .state-banner--warning {
-  border-color: color-mix(in srgb, var(--primary-accent) 42%, var(--color-border-soft));
-  background: color-mix(in srgb, var(--primary-accent) 16%, var(--card));
-  color: color-mix(in srgb, var(--soft-accent) 84%, white 16%);
+  border-color: color-mix(in srgb, var(--track-accent) 42%, var(--color-border-soft));
+  background: color-mix(in srgb, var(--track-interactive) 68%, var(--card));
+  color: color-mix(in srgb, var(--track-accent-soft) 86%, white 14%);
 }
 
 .state-banner--danger {
   border-color: color-mix(in srgb, var(--color-danger) 48%, var(--color-border-soft));
   background: color-mix(in srgb, var(--color-danger) 16%, var(--card));
-  color: color-mix(in srgb, var(--soft-accent) 82%, white 18%);
+  color: color-mix(in srgb, var(--primary-text) 86%, white 14%);
 }
 
 .track-scene {
@@ -179,7 +215,7 @@
   inset: -8% -8% auto -8%;
   block-size: 110%;
   border-radius: var(--radius-xl);
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--soft-accent) 20%, transparent), transparent 68%);
+  background: radial-gradient(circle at center, rgb(var(--track-glow-rgb) / 0.22), transparent 68%);
   opacity: 0.6;
   pointer-events: none;
 }
@@ -188,8 +224,22 @@
   position: relative;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  border: 0.0625rem solid color-mix(in srgb, var(--primary-accent) 22%, var(--color-border-soft));
+  border: 0.0625rem solid color-mix(in srgb, var(--track-accent) 28%, var(--track-border));
   box-shadow: 0 1rem 2rem -1rem color-mix(in srgb, black 80%, transparent);
+}
+
+.track-scene__cover-button {
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.track-scene__cover-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 0.1875rem rgb(var(--track-focus-rgb) / 0.34);
 }
 
 .track-scene__cover {
@@ -202,7 +252,7 @@
 .track-scene__cover--fallback {
   display: inline-grid;
   place-items: center;
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
   background: color-mix(in srgb, var(--card) 86%, black 14%);
   font-size: 0.875rem;
 }
@@ -218,7 +268,7 @@
   font-size: 0.6875rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--soft-accent);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
 }
 
 .track-scene__title-wrap {
@@ -278,10 +328,21 @@
     transform var(--motion-fast) var(--easing-standard);
 }
 
-.license-card:hover,
+.license-card:hover {
+  border-color: color-mix(in srgb, var(--track-accent) 48%, var(--track-border));
+  background: color-mix(in srgb, var(--track-interactive-hover, var(--card)) 42%, var(--card));
+  transform: translateY(-0.0625rem);
+}
+
 .license-card--active {
-  border-color: color-mix(in srgb, var(--primary-accent) 56%, var(--color-border));
-  background: color-mix(in srgb, var(--primary-accent) 18%, var(--card));
+  border-color: color-mix(in srgb, var(--track-accent) 62%, var(--track-border));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--track-interactive-active, var(--card)) 66%, var(--card) 34%),
+      color-mix(in srgb, var(--track-interactive, var(--card)) 76%, black 24%)
+    );
+  box-shadow: 0 0.875rem 1.75rem -1.25rem rgb(var(--track-glow-rgb, var(--app-glow-rgb)) / 0.44);
   transform: translateY(-0.0625rem);
 }
 
@@ -303,7 +364,7 @@
 }
 
 .license-card__price {
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
 }
 
 .license-card__rights {
@@ -316,7 +377,7 @@
 }
 
 .license-card__state {
-  color: var(--soft-accent);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
   font-size: 0.6875rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -413,7 +474,7 @@
   border-radius: 999rem;
   border: 0.0625rem solid var(--color-border-soft);
   background: color-mix(in srgb, var(--card) 86%, black 14%);
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -425,7 +486,7 @@
 }
 
 .producer-compact__identity small {
-  color: var(--soft-accent);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-size: 0.6875rem;
@@ -461,7 +522,7 @@
 }
 
 .related-track-card:hover {
-  border-color: color-mix(in srgb, var(--primary-accent) 48%, var(--color-border));
+  border-color: color-mix(in srgb, var(--track-accent) 52%, var(--track-border));
   transform: translateY(-0.0625rem);
   box-shadow: var(--shadow-sm);
 }
@@ -484,7 +545,7 @@
   block-size: 100%;
   display: inline-grid;
   place-items: center;
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
 }
 
 .related-track-card__meta {
@@ -516,7 +577,7 @@
 }
 
 .related-track-card__foot strong {
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
   font-size: 0.8125rem;
 }
 
@@ -569,7 +630,7 @@
   display: grid;
   gap: var(--space-3);
   background:
-    radial-gradient(circle at 85% -20%, color-mix(in srgb, var(--primary-accent) 14%, transparent), transparent 58%),
+    radial-gradient(circle at 85% -20%, rgb(var(--track-accent-rgb) / 0.2), transparent 58%),
     linear-gradient(180deg, color-mix(in srgb, var(--card) 90%, black 10%), color-mix(in srgb, var(--surface) 94%, black 6%));
 }
 
@@ -579,14 +640,14 @@
 }
 
 .purchase-panel__head small {
-  color: var(--soft-accent);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-size: 0.6875rem;
 }
 
 .purchase-panel__price {
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
   font-size: clamp(1.85rem, 3.8vw, 2.5rem);
   font-weight: 700;
   line-height: 1;
@@ -612,31 +673,6 @@
   font-size: 0.75rem;
 }
 
-.sticky-summary-bar {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: calc(var(--mini-player-height) + env(safe-area-inset-bottom, 0rem));
-  z-index: var(--z-sticky-summary);
-  border-block-start: 0.0625rem solid var(--color-border);
-  background: color-mix(in srgb, var(--surface-overlay) 92%, var(--background) 8%);
-  box-shadow: var(--shadow-sm);
-}
-
-.sticky-summary-bar__inner {
-  min-block-size: 4rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  padding-block: var(--space-2);
-}
-
-.sticky-summary-bar__summary {
-  min-inline-size: 0;
-  display: grid;
-  gap: 0.125rem;
-}
-
 .cart-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 0.5fr);
@@ -651,7 +687,7 @@
 
 .cart-layout__summary {
   position: sticky;
-  inset-block-start: var(--app-sticky-top-offset, calc(var(--header-height) + var(--space-5)));
+  inset-block-start: var(--app-sticky-top-offset);
   align-self: start;
 }
 
@@ -661,7 +697,7 @@
 }
 
 .cart-total-value {
-  color: var(--primary-accent);
+  color: var(--track-accent, rgb(var(--dynamic-rgb)));
   font-size: 1.25rem;
   font-weight: 700;
 }
@@ -693,11 +729,6 @@
   }
 }
 
-@media (max-width: 61.25rem) {
-  .sticky-summary-bar {
-    display: none;
-  }
-}
 
 
 
@@ -706,7 +737,7 @@
 }
 
 .track-scene__link:hover {
-  color: var(--soft-accent);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
 }
 .related-track-card__title-link,
 .related-track-card__producer-link {
@@ -725,7 +756,7 @@
 
 .related-track-card__title-link:hover,
 .related-track-card__producer-link:hover {
-  color: var(--soft-accent);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
 }
 
 .license-details {
@@ -807,8 +838,7 @@
 .track-page .comment-item,
 .track-page .purchase-panel,
 .track-page .license-card,
-.track-page .license-explain,
-.track-page .sticky-summary-bar {
+.track-page .license-explain {
   border-color: color-mix(in srgb, var(--track-border) 72%, var(--color-border-soft));
 }
 
@@ -821,28 +851,27 @@
 .track-page .related-track-card__producer-link:hover,
 .track-page .track-card__title-link:hover,
 .track-page .track-card__producer-link:hover {
-  color: var(--track-accent-soft);
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
 }
 
-.track-page .purchase-panel,
-.track-page .sticky-summary-bar {
+.track-page .purchase-panel {
   background:
     radial-gradient(circle at 88% -18%, rgb(var(--track-accent-rgb) / 0.2), transparent 58%),
     linear-gradient(180deg, color-mix(in srgb, var(--track-surface) 62%, var(--card) 38%), color-mix(in srgb, var(--surface-overlay) 88%, black 12%));
 }
 
 .track-page :where(.purchase-panel__price, .license-card__price, .related-track-card__foot strong) {
-  color: var(--track-accent-strong);
+  color: var(--track-accent-strong, rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb))));
 }
 
 .track-page :where(.button--primary) {
-  background: color-mix(in srgb, var(--track-accent) 72%, var(--primary-accent) 28%);
+  background: color-mix(in srgb, var(--track-accent) 76%, var(--track-accent-soft) 24%);
   border-color: color-mix(in srgb, var(--track-accent-strong) 66%, var(--track-border) 34%);
   box-shadow: 0 0.75rem 1.5rem -1rem rgb(var(--track-glow-rgb) / 0.5);
 }
 
 .track-page .button--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--track-accent-soft) 68%, var(--soft-accent) 32%);
+  background: color-mix(in srgb, var(--track-accent-soft) 78%, var(--track-accent-strong) 22%);
   box-shadow: 0 0.95rem 1.75rem -1rem rgb(var(--track-glow-rgb) / 0.56);
 }
 
@@ -876,3 +905,172 @@
 
 
 
+
+.track-page :where(.license-details__card, .license-details__column ul, .state-banner) {
+  border-color: color-mix(in srgb, var(--track-border) 72%, var(--color-border-soft));
+}
+
+.track-page .comments-section__composer .field__label {
+  color: color-mix(in srgb, var(--track-accent-soft) 32%, var(--color-text-secondary));
+}
+
+.track-page .comments-section__composer .textarea {
+  border-color: color-mix(in srgb, var(--track-border) 72%, var(--color-border));
+  background: color-mix(in srgb, var(--track-interactive) 40%, var(--card));
+}
+
+.track-page .comments-section__composer .textarea:focus {
+  border-color: color-mix(in srgb, var(--track-accent) 56%, var(--track-border));
+  box-shadow: 0 0 0 0.1875rem rgb(var(--track-focus-rgb) / 0.28);
+}
+
+.track-page .producer-compact__avatar {
+  border-color: color-mix(in srgb, var(--track-border) 68%, var(--color-border));
+  background: color-mix(in srgb, var(--track-interactive) 48%, var(--card));
+  color: var(--track-accent-strong, rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb))));
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Final continuity patch: track page ambient integration */
+.immersive-page::before,
+.page-audio-ambient {
+  inset-block-end: 0;
+}
+
+.page-audio-ambient::before {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(9 9 9 / 0.76) 0%,
+      rgb(9 9 9 / 0.58) 17%,
+      rgb(9 9 9 / var(--ambient-corridor)) 38%,
+      rgb(9 9 9 / calc(var(--ambient-corridor) * 0.96)) 62%,
+      rgb(9 9 9 / 0.58) 83%,
+      rgb(9 9 9 / 0.76) 100%
+    ),
+    linear-gradient(180deg, rgb(9 9 9 / 0.12) 0%, rgb(9 9 9 / 0.32) 66%, rgb(9 9 9 / 0.62) 100%);
+}
+
+
+
+
+
+
+
+/* --- Cover open overlay (track hero) --- */
+.track-scene__cover-overlay {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: rgb(245 241 234 / 0.95);
+  background: rgb(8 9 11 / 0.42);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--easing-standard);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.track-scene__cover-button:hover .track-scene__cover-overlay,
+.track-scene__cover-button:focus-visible .track-scene__cover-overlay {
+  opacity: 1;
+}
+
+@media (max-width: 48rem) {
+  .track-scene__cover-overlay span {
+    display: none;
+  }
+}
+
+/* Track hero cover overlay icon-only */
+.track-scene__cover-overlay {
+  display: inline-grid;
+  place-items: center;
+  font-size: 0;
+}
+
+.track-scene__cover-overlay > svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+/* Threaded comments */
+.comment-thread {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.comment-item__identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.comment-item__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.comment-thread__replies {
+  display: grid;
+  gap: 0.5rem;
+  margin-inline-start: 1rem;
+  padding-inline-start: 0.875rem;
+  border-inline-start: 0.0625rem solid color-mix(in srgb, var(--color-border-soft) 72%, transparent);
+}
+
+.comment-item--reply {
+  padding: 0.625rem;
+}
+
+.comments-section__reply-form {
+  border: 0.0625rem solid color-mix(in srgb, var(--color-border-soft) 70%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--card) 88%, black 12%);
+  padding: 0.625rem;
+  display: grid;
+  gap: 0.625rem;
+}
+
+.comments-section__reply-actions {
+  justify-content: flex-end;
+}
+
+.comments-section__composer-foot {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.comments-section__footer {
+  border-top: 0.0625rem solid color-mix(in srgb, var(--color-border-soft) 72%, transparent);
+  padding-top: 0.625rem;
+}
+
+.comments-section__footer a {
+  color: inherit;
+}
+
+.comments-section__footer a:hover {
+  color: var(--track-accent-soft, rgb(var(--dynamic-soft-rgb)));
+}

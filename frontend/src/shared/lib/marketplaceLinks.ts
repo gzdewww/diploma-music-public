@@ -2,8 +2,16 @@
   return `/tracks/${trackId}`;
 };
 
+export const getProducerProfilePath = (producerName: string) => {
+  return `/profile/producer/${encodeURIComponent(producerName)}`;
+};
+
 export const getProducerPath = (producerName: string) => {
-  return `/producers?q=${encodeURIComponent(producerName)}`;
+  return getProducerProfilePath(producerName);
+};
+
+export const getProducerCatalogPath = (producerName: string) => {
+  return `/catalog?q=${encodeURIComponent(producerName)}`;
 };
 
 export const getAlbumPath = (albumName: string) => {

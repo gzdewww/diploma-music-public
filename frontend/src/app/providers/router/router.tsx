@@ -8,6 +8,7 @@ import { CartPage } from '@/pages/cart/CartPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
 import { CheckoutPage } from '@/pages/checkout/CheckoutPage';
 import { HomeDiscoveryPage } from '@/pages/home/HomeDiscoveryPage';
+import { MessagesPage } from '@/pages/messages/MessagesPage';
 import { ModerationDashboardPage } from '@/pages/admin/ModerationDashboardPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
 import { PlaylistPage } from '@/pages/playlist/PlaylistPage';
@@ -37,12 +38,20 @@ export const router = createBrowserRouter([
       { path: 'tracks/:trackId', element: <TrackDetailsPage /> },
       { path: 'albums/:albumSlug', element: <AlbumPage /> },
       { path: 'playlists/:playlistSlug', element: <PlaylistPage /> },
+
+      { path: 'profile/public', element: <ProfilePage /> },
+      { path: 'profile/public/:profileId', element: <ProfilePage /> },
+      { path: 'profile/producer', element: <ProfilePage /> },
+      { path: 'profile/producer/:profileId', element: <ProfilePage /> },
+
       {
         element: <RouteGuard />,
         children: [
           { path: 'cart', element: <CartPage /> },
           { path: 'checkout', element: <CheckoutPage /> },
+          { path: 'messages', element: <MessagesPage /> },
           { path: 'profile', element: <ProfilePage /> },
+          { path: 'profile/cabinet', element: <Navigate to='/profile' replace /> },
         ],
       },
       {

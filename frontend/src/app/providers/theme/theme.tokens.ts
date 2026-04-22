@@ -17,6 +17,42 @@ export const darkThemeTokens: Record<`--${string}`, string> = {
   '--border': '#2a2c31',
   '--success': '#40d6a3',
   '--danger': '#cc2f26',
+  '--app-accent-rgb': '199 163 106',
+  '--app-accent-soft-rgb': '231 210 174',
+  '--app-accent-strong-rgb': '238 222 194',
+  '--app-glow-rgb': '213 184 140',
+  '--app-surface-tint-rgb': '56 50 42',
+  '--app-border-tint-rgb': '72 62 51',
+  '--app-interactive-rgb': '45 39 32',
+  '--app-interactive-hover-rgb': '76 63 49',
+  '--app-interactive-active-rgb': '102 84 64',
+  '--app-focus-rgb': '225 201 164',
+
+  '--page-accent-rgb': 'var(--app-accent-rgb)',
+  '--page-accent-soft-rgb': 'var(--app-accent-soft-rgb)',
+  '--page-accent-strong-rgb': 'var(--app-accent-strong-rgb)',
+  '--page-glow-rgb': 'var(--app-glow-rgb)',
+  '--page-surface-tint-rgb': 'var(--app-surface-tint-rgb)',
+  '--page-border-tint-rgb': 'var(--app-border-tint-rgb)',
+  '--page-interactive-rgb': 'var(--app-interactive-rgb)',
+  '--page-interactive-hover-rgb': 'var(--app-interactive-hover-rgb)',
+  '--page-interactive-active-rgb': 'var(--app-interactive-active-rgb)',
+  '--page-focus-rgb': 'var(--app-focus-rgb)',
+
+  '--dynamic-rgb': 'var(--page-accent-rgb)',
+  '--dynamic-soft-rgb': 'var(--page-accent-soft-rgb)',
+  '--dynamic-strong-rgb': 'var(--page-accent-strong-rgb)',
+  '--dynamic-glow-rgb': 'var(--page-glow-rgb)',
+  '--dynamic-surface-rgb': 'var(--page-surface-tint-rgb)',
+  '--dynamic-border-rgb': 'var(--page-border-tint-rgb)',
+  '--dynamic-interactive-rgb': 'var(--page-interactive-rgb)',
+  '--dynamic-interactive-hover-rgb': 'var(--page-interactive-hover-rgb)',
+  '--dynamic-interactive-active-rgb': 'var(--page-interactive-active-rgb)',
+  '--dynamic-focus-rgb': 'var(--page-focus-rgb)',
+
+  '--palette-transition-fast': '420ms',
+  '--palette-transition-base': '560ms',
+  '--palette-transition-easing': 'cubic-bezier(0.22, 0.61, 0.36, 1)',
 
   '--color-primary': '#c7a36a',
   '--color-primary-variant': '#e7d2ae',
@@ -56,3 +92,6 @@ export const darkThemeTokens: Record<`--${string}`, string> = {
 export const themeTokensByName: Record<ThemeName, Record<`--${string}`, string>> = {
   dark: darkThemeTokens,
 };
+
+
+

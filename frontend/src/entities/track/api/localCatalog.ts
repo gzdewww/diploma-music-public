@@ -1,7 +1,9 @@
 ﻿import type {
   CatalogTracksParams,
   CatalogTracksResponse,
+  TrackLifecycleStatus,
   TrackSummary,
+  TrackUploadPayload,
 } from '@/entities/track/model/track.types';
 
 const TEST_COVER_URLS = [
@@ -37,7 +39,9 @@ const TEST_COVER_URLS = [
   'https://i.ytimg.com/vi/8j86uzJlvHg/hqdefault.jpg',
 ] as const;
 
-const baseLocalTracks: TrackSummary[] = [
+type BaseLocalTrack = Omit<TrackSummary, 'lifecycleStatus' | 'isPublished'>;
+
+const baseLocalTracks: BaseLocalTrack[] = [
   {
     id: 'trk-101',
     title: 'YEAT x DON TOLIVER OCTANE TYPE BEAT 2026 BODIES',
@@ -552,11 +556,17 @@ const baseLocalTracks: TrackSummary[] = [
   },
 ];
 
-const localTracks: TrackSummary[] = baseLocalTracks.map((track, index) => {
-  return {
+const withLifecycleDefaults = (track: BaseLocalTrack): TrackSummary => ({
+  ...track,
+  lifecycleStatus: track.isArchived ? 'ARCHIVED' : 'PUBLISHED',
+  isPublished: !track.isArchived,
+});
+
+let localTracks: TrackSummary[] = baseLocalTracks.map((track, index) => {
+  return withLifecycleDefaults({
     ...track,
     coverUrl: TEST_COVER_URLS[index % TEST_COVER_URLS.length],
-  };
+  });
 });
 
 const sortTracks = (tracks: TrackSummary[], sort: CatalogTracksParams['sort']) => {
@@ -584,15 +594,62 @@ export const getLocalCatalog = (
     q = '',
     genre,
     sort = 'newest',
+    producerName,
+    uploadedFrom,
+    uploadedTo,
+    bpmMin,
+    bpmMax,
+    keyQuery,
+    priceMin,
+    priceMax,
+    includeUnpublished = false,
   } = params;
 
   const normalizedQ = q.trim().toLowerCase();
+  const normalizedProducer = producerName?.trim().toLowerCase() ?? '';
+  const normalizedKey = keyQuery?.trim().toLowerCase() ?? '';
+
+  const uploadedFromBoundary = uploadedFrom ? new Date(uploadedFrom) : null;
+  const uploadedToBoundary = uploadedTo ? new Date(uploadedTo) : null;
+
+  if (uploadedFromBoundary) {
+    uploadedFromBoundary.setHours(0, 0, 0, 0);
+  }
+
+  if (uploadedToBoundary) {
+    uploadedToBoundary.setHours(23, 59, 59, 999);
+  }
 
   const filtered = localTracks.filter((track) => {
     const haystack = `${track.title} ${track.producerDisplayName} ${track.album ?? ''} ${track.tags.join(' ')}`.toLowerCase();
+    const createdAtTime = +new Date(track.createdAt);
+    const basicPrice = track.prices.basic;
+
     const byText = normalizedQ.length === 0 || haystack.includes(normalizedQ);
     const byGenre = !genre || track.genres.includes(genre);
-    return byText && byGenre;
+    const byProducer = !normalizedProducer || track.producerDisplayName.toLowerCase().includes(normalizedProducer);
+    const byPublication = includeUnpublished || track.lifecycleStatus === 'PUBLISHED';
+    const byBpmMin = typeof bpmMin !== 'number' || track.bpm >= bpmMin;
+    const byBpmMax = typeof bpmMax !== 'number' || track.bpm <= bpmMax;
+    const byKey = !normalizedKey || track.key.toLowerCase().includes(normalizedKey);
+    const byPriceMin = typeof priceMin !== 'number' || basicPrice >= priceMin;
+    const byPriceMax = typeof priceMax !== 'number' || basicPrice <= priceMax;
+    const byUploadedFrom = !uploadedFromBoundary || createdAtTime >= +uploadedFromBoundary;
+    const byUploadedTo = !uploadedToBoundary || createdAtTime <= +uploadedToBoundary;
+
+    return (
+      byText &&
+      byGenre &&
+      byProducer &&
+      byPublication &&
+      byBpmMin &&
+      byBpmMax &&
+      byKey &&
+      byPriceMin &&
+      byPriceMax &&
+      byUploadedFrom &&
+      byUploadedTo
+    );
   });
 
   const sorted = sortTracks(filtered, sort);
@@ -607,9 +664,88 @@ export const getLocalCatalog = (
   };
 };
 
+const buildPreviewUrl = (previewFile: File) => {
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    return URL.createObjectURL(previewFile);
+  }
+
+  return '/audio/tracks/track-001.mp3';
+};
+
+export const createLocalTrackFromUpload = (
+  payload: TrackUploadPayload,
+  options: { producerDisplayName: string; publishNow: boolean },
+): TrackSummary => {
+  const lifecycleStatus: TrackLifecycleStatus = options.publishNow ? 'PUBLISHED' : 'DRAFT';
+  const nowIso = new Date().toISOString();
+
+  const nextTrack: TrackSummary = {
+    id: 'trk-upload-' + Date.now(),
+    title: payload.title,
+    producerDisplayName: options.producerDisplayName,
+    coverUrl: TEST_COVER_URLS[Math.floor(Math.random() * TEST_COVER_URLS.length)],
+    genres: payload.genres,
+    bpm: payload.bpm,
+    key: payload.key,
+    tags: payload.tags,
+    previewUrl: buildPreviewUrl(payload.previewFile),
+    prices: {
+      basic: payload.basicPrice,
+      premium: payload.premiumPrice,
+      exclusive: payload.exclusivePrice,
+    },
+    likes: 0,
+    lifecycleStatus,
+    isPublished: lifecycleStatus === 'PUBLISHED',
+    isArchived: false,
+    createdAt: nowIso,
+  };
+
+  localTracks = [nextTrack, ...localTracks];
+  return nextTrack;
+};
+
+export const updateLocalTrackLifecycle = (
+  trackId: string,
+  lifecycleStatus: TrackLifecycleStatus,
+): TrackSummary | undefined => {
+  const index = localTracks.findIndex((track) => track.id === trackId);
+
+  if (index < 0) {
+    return undefined;
+  }
+
+  const current = localTracks[index];
+  if (!current) {
+    return undefined;
+  }
+
+  const next: TrackSummary = {
+    ...current,
+    lifecycleStatus,
+    isPublished: lifecycleStatus === 'PUBLISHED',
+    isArchived: lifecycleStatus === 'ARCHIVED',
+  };
+
+  localTracks = [
+    ...localTracks.slice(0, index),
+    next,
+    ...localTracks.slice(index + 1),
+  ];
+
+  return next;
+};
 export const getLocalTrackById = (trackId: string): TrackSummary | undefined => {
   return localTracks.find((track) => track.id === trackId);
 };
+
+
+
+
+
+
+
+
 
 
 

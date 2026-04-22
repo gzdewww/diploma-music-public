@@ -19,6 +19,10 @@ import {
 } from '@/entities/player/model/player.selectors';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 
+interface UsePlayerControllerOptions {
+  enableLifecycle?: boolean;
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const getTrackIndex = (queue: TrackSummary[], trackId?: string) => {
@@ -42,7 +46,7 @@ const pickRandomIndex = (length: number, excludeIndex: number) => {
   return index;
 };
 
-export const usePlayerController = () => {
+export const usePlayerController = ({ enableLifecycle = true }: UsePlayerControllerOptions = {}) => {
   const dispatch = useAppDispatch();
   const state = useAppSelector(selectPlayerState);
   const currentTrack = useAppSelector(selectPlayerCurrentTrack);
@@ -51,6 +55,7 @@ export const usePlayerController = () => {
 
   const progressRafRef = useRef<number | null>(null);
   const progressLastCommitRef = useRef(0);
+  const playRequestIdRef = useRef(0);
 
   const stopProgressLoop = useCallback(() => {
     if (progressRafRef.current !== null) {
@@ -72,6 +77,10 @@ export const usePlayerController = () => {
   );
 
   const startProgressLoop = useCallback(() => {
+    if (!enableLifecycle) {
+      return;
+    }
+
     stopProgressLoop();
 
     const tick = () => {
@@ -86,7 +95,7 @@ export const usePlayerController = () => {
     };
 
     progressRafRef.current = window.requestAnimationFrame(tick);
-  }, [stopProgressLoop, syncProgress]);
+  }, [enableLifecycle, stopProgressLoop, syncProgress]);
 
   const resolveNextTrack = useCallback(
     (source: 'ended' | 'manual-next'): TrackSummary | undefined => {
@@ -123,30 +132,62 @@ export const usePlayerController = () => {
 
   const playTrack = useCallback(
     async (track: TrackSummary, nextQueue?: TrackSummary[]) => {
-      if (nextQueue && nextQueue.length > 0) {
-        dispatch(setQueue(nextQueue));
-      } else if (queue.length === 0) {
-        dispatch(setQueue([track]));
-      }
+      const requestId = playRequestIdRef.current + 1;
+      playRequestIdRef.current = requestId;
 
+      const queueToUse =
+        nextQueue && nextQueue.length > 0
+          ? nextQueue
+          : queue.length === 0 || !queue.some((item) => item.id === track.id)
+            ? [track]
+            : queue;
+
+      dispatch(setQueue(queueToUse));
       dispatch(setCurrentTrack(track));
-      await audioEngine.load(track.previewUrl);
 
-      const duration = Number.isFinite(audioEngine.element.duration) ? audioEngine.element.duration : 0;
-      dispatch(setDurationSec(duration));
+      try {
+        await audioEngine.load(track.previewUrl);
 
-      await audioEngine.play();
-      dispatch(setStatus('playing'));
-      startProgressLoop();
+        if (playRequestIdRef.current !== requestId) {
+          return;
+        }
+        const duration = Number.isFinite(audioEngine.element.duration) ? audioEngine.element.duration : 0;
+        dispatch(setDurationSec(duration));
+
+        audioEngine.setVolume(state.volume);
+        await audioEngine.play();
+
+        if (playRequestIdRef.current !== requestId) {
+          return;
+        }
+
+        dispatch(setStatus('playing'));
+
+        if (enableLifecycle) {
+          startProgressLoop();
+        }
+      } catch {
+        if (playRequestIdRef.current === requestId) {
+          dispatch(setStatus('paused'));
+        }
+      }
     },
-    [dispatch, queue.length, startProgressLoop],
+    [dispatch, enableLifecycle, queue, startProgressLoop, state.volume],
   );
 
   useEffect(() => {
+    if (!enableLifecycle) {
+      return;
+    }
+
     audioEngine.setVolume(state.volume);
-  }, [state.volume]);
+  }, [enableLifecycle, state.volume]);
 
   useEffect(() => {
+    if (!enableLifecycle) {
+      return;
+    }
+
     const audio = audioEngine.element;
 
     const onTimeUpdate = () => syncProgress();
@@ -213,6 +254,7 @@ export const usePlayerController = () => {
   }, [
     currentTrack,
     dispatch,
+    enableLifecycle,
     playTrack,
     queue,
     resolveNextTrack,
@@ -229,14 +271,24 @@ export const usePlayerController = () => {
     if (status === 'playing') {
       audioEngine.pause();
       dispatch(setStatus('paused'));
-      stopProgressLoop();
+
+      if (enableLifecycle) {
+        stopProgressLoop();
+      }
       return;
     }
 
-    await audioEngine.play();
-    dispatch(setStatus('playing'));
-    startProgressLoop();
-  }, [currentTrack, dispatch, startProgressLoop, status, stopProgressLoop]);
+    try {
+      await audioEngine.play();
+      dispatch(setStatus('playing'));
+
+      if (enableLifecycle) {
+        startProgressLoop();
+      }
+    } catch {
+      dispatch(setStatus('paused'));
+    }
+  }, [currentTrack, dispatch, enableLifecycle, startProgressLoop, status, stopProgressLoop]);
 
   const seekTo = useCallback(
     (seconds: number) => {
@@ -330,4 +382,5 @@ export const usePlayerController = () => {
     playQueueTrack,
   };
 };
+
 

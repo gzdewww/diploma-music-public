@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+﻿import { useEffect, useMemo, useRef } from 'react';
 import { audioEngine } from '@/entities/player/lib/audioEngine';
 import { cn } from '@/shared/lib/cn';
 
@@ -49,8 +49,12 @@ interface LayerRuntime {
   profile: LayerProfile;
 }
 
-const SAMPLE_COUNT = 96;
-const SPECTRUM_BARS = 72;
+const SAMPLE_COUNT = 72;
+const SPECTRUM_BARS = 56;
+const MAX_DEVICE_PIXEL_RATIO = 1.5;
+const ACTIVE_FPS = 120;
+const IDLE_FPS = 36;
+const HIDDEN_FPS = 12;
 const BACKGROUND_TONE: [number, number, number] = [15, 15, 16];
 
 const MESH_ANCHORS: MeshAnchor[] = [
@@ -192,6 +196,16 @@ const smooth = (current: number, target: number, amount: number) => {
   return current + (target - current) * amount;
 };
 
+const blendPalette = (current: DerivedPalette, target: DerivedPalette, amount: number): DerivedPalette => {
+  return {
+    accent: mixRgb(current.accent, target.accent, amount),
+    soft: mixRgb(current.soft, target.soft, amount),
+    blend: mixRgb(current.blend, target.blend, amount),
+    highlight: mixRgb(current.highlight, target.highlight, amount),
+    shadow: mixRgb(current.shadow, target.shadow, amount),
+  };
+};
+
 const derivePalette = (
   accentRgb: [number, number, number],
   softRgb: [number, number, number],
@@ -262,6 +276,74 @@ const drawBloom = (
   context.fill();
 };
 
+const drawSignalCorridor = (
+  context: CanvasRenderingContext2D,
+  palette: DerivedPalette,
+  width: number,
+  height: number,
+  maxDimension: number,
+  time: number,
+  energy: number,
+  lowMid: number,
+  profile: LayerProfile,
+  reducedMotion: boolean,
+) => {
+  const laneCount = 3;
+  const motionFactor = reducedMotion ? 0.52 : 1;
+
+  const corridorFog = context.createLinearGradient(width * 0.08, height * 0.22, width * 0.92, height * 0.84);
+  corridorFog.addColorStop(0, `rgba(${palette.shadow[0]}, ${palette.shadow[1]}, ${palette.shadow[2]}, ${0.035 * profile.alphaScale})`);
+  corridorFog.addColorStop(0.5, `rgba(${palette.blend[0]}, ${palette.blend[1]}, ${palette.blend[2]}, ${(0.026 + energy * 0.038) * profile.alphaScale})`);
+  corridorFog.addColorStop(1, `rgba(${palette.soft[0]}, ${palette.soft[1]}, ${palette.soft[2]}, ${0.03 * profile.alphaScale})`);
+
+  context.fillStyle = corridorFog;
+  context.fillRect(0, 0, width, height);
+
+  for (let lane = 0; lane < laneCount; lane += 1) {
+    const ratio = lane / (laneCount - 1);
+    const laneY = height * (0.26 + ratio * 0.42);
+    const amplitude =
+      height *
+      (0.012 + ratio * 0.008) *
+      motionFactor *
+      (0.86 + lowMid * 0.52) *
+      profile.sway;
+    const wavelength = width * (0.2 + ratio * 0.14);
+    const phase = time * (0.58 + ratio * 0.22) + lane * 1.4;
+    const alpha = (0.03 + energy * 0.09) * profile.alphaScale * (0.9 + ratio * 0.14);
+
+    const tone = mixRgb(palette.blend, palette.highlight, 0.26 + ratio * 0.22);
+    const gradient = context.createLinearGradient(0, laneY, width, laneY - amplitude * 0.15);
+
+    gradient.addColorStop(0, `rgba(${tone[0]}, ${tone[1]}, ${tone[2]}, 0)`);
+    gradient.addColorStop(0.5, `rgba(${tone[0]}, ${tone[1]}, ${tone[2]}, ${alpha})`);
+    gradient.addColorStop(1, `rgba(${tone[0]}, ${tone[1]}, ${tone[2]}, 0)`);
+
+    context.beginPath();
+
+    const step = Math.max(14, Math.round(width / 56));
+    for (let x = 0; x <= width + step; x += step) {
+      const waveA = Math.sin(x / wavelength + phase) * amplitude;
+      const waveB = Math.cos(x / (wavelength * 0.64) + phase * 1.34) * amplitude * 0.42;
+      const y = laneY + waveA + waveB;
+
+      if (x === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    }
+
+    context.lineWidth = Math.max(1, maxDimension * (0.0012 + ratio * 0.00085));
+    context.strokeStyle = gradient;
+    context.shadowBlur = maxDimension * 0.015 * profile.bloomScale;
+    context.shadowColor = `rgba(${tone[0]}, ${tone[1]}, ${tone[2]}, ${alpha * 0.44})`;
+    context.stroke();
+  }
+
+  context.shadowBlur = 0;
+};
+
 const drawLayer = (
   layer: LayerRuntime,
   palette: DerivedPalette,
@@ -291,6 +373,19 @@ const drawLayer = (
   layerVeil.addColorStop(1, `rgba(${palette.soft[0]}, ${palette.soft[1]}, ${palette.soft[2]}, ${0.022 * profile.alphaScale})`);
   context.fillStyle = layerVeil;
   context.fillRect(0, 0, width, height);
+
+  drawSignalCorridor(
+    context,
+    palette,
+    width,
+    height,
+    maxDimension,
+    time,
+    energy,
+    lowMid,
+    profile,
+    reducedMotion,
+  );
 
   for (const anchor of MESH_ANCHORS) {
     const baseTone = palette[anchor.tone];
@@ -347,7 +442,10 @@ export const PageAudioAmbient = ({
   const nearCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const isPlayingRef = useRef(isPlaying);
-  const paletteRef = useRef<DerivedPalette>(
+  const targetPaletteRef = useRef<DerivedPalette>(
+    derivePalette(accentRgb, softRgb ?? mixRgb(accentRgb, [255, 255, 255], 0.32)),
+  );
+  const renderPaletteRef = useRef<DerivedPalette>(
     derivePalette(accentRgb, softRgb ?? mixRgb(accentRgb, [255, 255, 255], 0.32)),
   );
   const reducedMotionRef = useRef(false);
@@ -365,7 +463,7 @@ export const PageAudioAmbient = ({
   }, [isPlaying]);
 
   useEffect(() => {
-    paletteRef.current = derivePalette(accentRgb, resolvedSoftRgb);
+    targetPaletteRef.current = derivePalette(accentRgb, resolvedSoftRgb);
   }, [accentRgb, resolvedSoftRgb]);
 
   useEffect(() => {
@@ -428,9 +526,12 @@ export const PageAudioAmbient = ({
     let lastFrameTimestamp = 0;
 
     const resize = () => {
+      const reducedMotion = reducedMotionRef.current;
+      const rawDpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(rawDpr, reducedMotion ? 1 : MAX_DEVICE_PIXEL_RATIO);
+
       for (const layer of layers) {
         const bounds = layer.canvas.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
         const width = Math.max(1, Math.round(bounds.width * dpr));
         const height = Math.max(1, Math.round(bounds.height * dpr));
 
@@ -454,9 +555,9 @@ export const PageAudioAmbient = ({
       const isVisible = pageVisibleRef.current;
       const isActive = isPlayingRef.current;
 
-      const activeFps = reducedMotion ? 24 : 120;
-      const idleFps = reducedMotion ? 18 : 52;
-      const targetFps = isVisible ? (isActive ? activeFps : idleFps) : 12;
+      const activeFps = reducedMotion ? 30 : ACTIVE_FPS;
+      const idleFps = reducedMotion ? 20 : IDLE_FPS;
+      const targetFps = isVisible ? (isActive ? activeFps : idleFps) : HIDDEN_FPS;
       const frameBudget = 1000 / targetFps;
 
       if (timestamp - lastFrameTimestamp < frameBudget) {
@@ -487,10 +588,14 @@ export const PageAudioAmbient = ({
         root.style.setProperty('--ambient-bloom', (0.14 + energy * 0.4).toFixed(3));
         root.style.setProperty('--ambient-corridor', (0.36 + energy * 0.16).toFixed(3));
         root.style.setProperty('--ambient-vignette', (0.54 + (1 - energy) * 0.16).toFixed(3));
+        root.style.setProperty('--ambient-pulse', (0.16 + lowMid * 0.42 + energy * 0.24).toFixed(3));
         cssEnergyRef.current = energy;
       }
 
-      const palette = paletteRef.current;
+      const paletteLerp = reducedMotion ? 0.09 : 0.06;
+      const palette = blendPalette(renderPaletteRef.current, targetPaletteRef.current, paletteLerp);
+      renderPaletteRef.current = palette;
+
       for (const layer of layers) {
         drawLayer(layer, palette, timestamp, energy, lowMid, reducedMotion);
       }
@@ -511,6 +616,15 @@ export const PageAudioAmbient = ({
       <canvas ref={farCanvasRef} className='page-audio-ambient__layer page-audio-ambient__layer--far' />
       <canvas ref={midCanvasRef} className='page-audio-ambient__layer page-audio-ambient__layer--mid' />
       <canvas ref={nearCanvasRef} className='page-audio-ambient__layer page-audio-ambient__layer--near' />
+      <div className='page-audio-ambient__post page-audio-ambient__post--scan' />
+      <div className='page-audio-ambient__post page-audio-ambient__post--phosphor' />
+      <div className='page-audio-ambient__post page-audio-ambient__post--chroma' />
     </div>
   );
 };
+
+
+
+
+
+

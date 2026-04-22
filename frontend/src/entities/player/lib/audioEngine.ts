@@ -92,8 +92,8 @@
     const minIndex = 2;
 
     for (let index = 0; index < count; index += 1) {
-      const leftRatio = Math.pow(index / count, 1.12);
-      const rightRatio = Math.pow((index + 1) / count, 1.12);
+      const leftRatio = Math.pow(index / count, 1.32);
+      const rightRatio = Math.pow((index + 1) / count, 1.32);
 
       const start = Math.floor(minIndex + leftRatio * (maxIndex - minIndex));
       const end = Math.max(start + 1, Math.floor(minIndex + rightRatio * (maxIndex - minIndex)));
@@ -108,9 +108,10 @@
 
       const average = samples > 0 ? total / samples : 0;
       const normalized = average / 255;
-      const frequencyTilt = 0.72 + (index / Math.max(1, count - 1)) * 0.58;
-      const shaped = Math.pow(normalized * frequencyTilt, 0.78);
-      bars[index] = Math.min(1, Math.max(0.04, shaped));
+      const shaped = Math.pow(normalized, 0.92);
+      const next = Math.min(1, Math.max(0.008, shaped));
+      const previous = bars[index] ?? next;
+      bars[index] = previous + (next - previous) * 0.24;
     }
 
     return bars;
@@ -151,7 +152,7 @@
       }
 
       const rms = samples > 0 ? Math.sqrt(sumSquares / samples) : 0;
-      const energy = Math.min(1, Math.max(0.02, Math.max(rms * 1.78, peak * 0.96)));
+      const energy = Math.min(1, Math.max(0.008, Math.max(rms * 1.72, peak * 0.94)));
       const previous = bins[index] ?? energy;
       bins[index] = previous + (energy - previous) * 0.38;
     }
@@ -161,4 +162,5 @@
 }
 
 export const audioEngine = new AudioEngine();
+
 

@@ -1,22 +1,49 @@
-﻿import { type CSSProperties, useEffect, useState } from 'react';
+﻿import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  FiChevronDown,
-  FiChevronUp,
-  FiMusic,
-  FiRepeat,
-  FiShuffle,
-  FiVolume1,
-  FiVolume2,
-} from 'react-icons/fi';
-import { FaPauseCircle, FaPlayCircle } from 'react-icons/fa';
-import { RiPlayList2Line } from 'react-icons/ri';
-import { TbPlayerTrackNextFilled, TbPlayerTrackPrevFilled } from 'react-icons/tb';
+  IoCaretDownSharp,
+  IoCaretUpSharp,
+  IoCloseSharp,
+  IoExpandSharp,
+  IoMusicalNotesSharp,
+  IoPlaySkipBack,
+  IoPlaySkipForward,
+  IoRepeatSharp,
+  IoShuffleSharp,
+} from 'react-icons/io5';
+import { RiPlayListFill } from 'react-icons/ri';
+import { PiPauseFill, PiPlayFill } from 'react-icons/pi';
+
 import { Link } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import { cn } from '@/shared/lib/cn';
 import { getAlbumPath, getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
-import { usePlayerController } from '@/entities/player/lib/usePlayerController';
+import { CoverViewerModal } from '@/shared/ui/cover-viewer/CoverViewerModal';
 import { IconActionButton } from '@/shared/ui/button/IconActionButton';
 import { SignalSeekBar } from '@/shared/ui/player/SignalSeekBar';
+import { VolumeControl } from '@/shared/ui/player/VolumeControl';
+import {
+  hideMiniPlayer,
+  revealMiniPlayer,
+  setMiniPlayerMode,
+  toggleMiniPlayerCollapsed,
+} from '@/widgets/app-shell/model/shell.slice';
+import { selectMiniPlayerMode } from '@/widgets/app-shell/model/shell.selectors';
+
+const DEFAULT_COLLAPSED_MEDIA_QUERY = '(max-width: 64rem)';
+
+const playerPaletteStyle = {
+  '--dynamic-rgb': 'var(--app-accent-rgb)',
+  '--dynamic-soft-rgb': 'var(--app-accent-soft-rgb)',
+  '--dynamic-strong-rgb': 'var(--app-accent-strong-rgb)',
+  '--dynamic-glow-rgb': 'var(--app-glow-rgb)',
+  '--dynamic-surface-rgb': 'var(--app-surface-tint-rgb)',
+  '--dynamic-border-rgb': 'var(--app-border-tint-rgb)',
+  '--dynamic-interactive-rgb': 'var(--app-interactive-rgb)',
+  '--dynamic-interactive-hover-rgb': 'var(--app-interactive-hover-rgb)',
+  '--dynamic-interactive-active-rgb': 'var(--app-interactive-active-rgb)',
+  '--dynamic-focus-rgb': 'var(--app-focus-rgb)',
+} as CSSProperties;
 
 const formatTime = (seconds: number) => {
   if (!Number.isFinite(seconds)) {
@@ -43,15 +70,12 @@ const isEditableTarget = (target: EventTarget | null) => {
 };
 
 export const MiniPlayer = () => {
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    if (typeof window === 'undefined') {
-      return false;
-    }
+  const dispatch = useAppDispatch();
+  const miniPlayerMode = useAppSelector(selectMiniPlayerMode);
 
-    return window.matchMedia('(max-width: 64rem)').matches;
-  });
   const [isQueueVisible, setIsQueueVisible] = useState(false);
   const [timelinePreviewSec, setTimelinePreviewSec] = useState<number | null>(null);
+  const [isCoverViewerOpen, setIsCoverViewerOpen] = useState(false);
 
   const {
     state,
@@ -65,57 +89,96 @@ export const MiniPlayer = () => {
     toggleShuffleMode,
   } = usePlayerController();
 
+  const hasInitializedModeRef = useRef(false);
+  const playerStateRef = useRef(state);
+  const controlsRef = useRef({
+    togglePlayback,
+    seekTo,
+    setVolumeLevel,
+  });
+
+  useEffect(() => {
+    playerStateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    controlsRef.current = {
+      togglePlayback,
+      seekTo,
+      setVolumeLevel,
+    };
+  }, [setVolumeLevel, seekTo, togglePlayback]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || hasInitializedModeRef.current || !state.currentTrack) {
+      return;
+    }
+
+    hasInitializedModeRef.current = true;
+
+    if (window.matchMedia(DEFAULT_COLLAPSED_MEDIA_QUERY).matches) {
+      dispatch(setMiniPlayerMode('collapsed'));
+    }
+  }, [dispatch, state.currentTrack]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
 
-      if (isEditableTarget(event.target) || !state.currentTrack) {
+      const liveState = playerStateRef.current;
+      if (isEditableTarget(event.target) || !liveState.currentTrack) {
         return;
       }
 
       if (event.code === 'Space') {
         event.preventDefault();
-        void togglePlayback();
+        void controlsRef.current.togglePlayback();
         return;
       }
 
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        seekTo(Math.max(0, state.progressSec - 5));
+        controlsRef.current.seekTo(Math.max(0, liveState.progressSec - 5));
         return;
       }
 
       if (event.key === 'ArrowRight') {
         event.preventDefault();
-        seekTo(Math.min(state.durationSec, state.progressSec + 5));
+        controlsRef.current.seekTo(Math.min(liveState.durationSec, liveState.progressSec + 5));
         return;
       }
 
       if (event.key === 'ArrowUp') {
         event.preventDefault();
-        setVolumeLevel(state.volume + 0.05);
+        controlsRef.current.setVolumeLevel(liveState.volume + 0.05);
         return;
       }
 
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        setVolumeLevel(state.volume - 0.05);
+        controlsRef.current.setVolumeLevel(liveState.volume - 0.05);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    seekTo,
-    setVolumeLevel,
-    state.currentTrack,
-    state.durationSec,
-    state.progressSec,
-    state.volume,
-    togglePlayback,
-  ]);
+  }, []);
+
+  const handleTimelinePreviewChange = useCallback((value: number, isInteracting: boolean) => {
+    setTimelinePreviewSec((previous) => {
+      if (!isInteracting) {
+        return previous === null ? previous : null;
+      }
+
+      if (previous === null || Math.abs(previous - value) >= 0.05) {
+        return value;
+      }
+
+      return previous;
+    });
+  }, []);
 
   if (!state.currentTrack) {
     return null;
@@ -133,20 +196,70 @@ export const MiniPlayer = () => {
         ? 'Повтор очереди'
         : 'Повтор выключен';
 
-  const volumePercent = Math.min(100, Math.max(0, state.volume * 100));
-
-  const volumeStyle = {
-    '--volume-progress': `${volumePercent}%`,
-  } as CSSProperties;
-
   const timelineValue = timelinePreviewSec ?? state.progressSec;
+  const isCollapsed = miniPlayerMode === 'collapsed';
+  const isHidden = miniPlayerMode === 'hidden';
+
+  if (isHidden) {
+    return (
+      <footer className='mini-player-dock' style={playerPaletteStyle}>
+        <div className='player-container mini-player-dock__inner'>
+          <button
+            type='button'
+            className='mini-player-dock__identity'
+            onClick={() => dispatch(revealMiniPlayer())}
+            aria-label='Развернуть плеер'
+          >
+            <span className='mini-player-dock__cover'>
+              {state.currentTrack.coverUrl ? (
+                <img
+                  className='mini-player-dock__cover-image'
+                  src={state.currentTrack.coverUrl}
+                  alt={`Обложка ${state.currentTrack.title}`}
+                />
+              ) : (
+                <IoMusicalNotesSharp aria-hidden='true' />
+              )}
+            </span>
+            <span className='mini-player-dock__meta'>
+              <strong>{state.currentTrack.title}</strong>
+              <small>{state.currentTrack.producerDisplayName}</small>
+            </span>
+          </button>
+
+          <div className='mini-player-dock__actions'>
+            <IconActionButton
+              showTooltip={false}
+              className='mini-player__play-toggle'
+              variant='ghost'
+              icon={state.status === 'playing' ? <PiPauseFill aria-hidden='true' /> : <PiPlayFill aria-hidden='true' />}
+              label={state.status === 'playing' ? 'Пауза' : 'Воспроизвести'}
+              onClick={() => void togglePlayback()}
+            />
+            <IconActionButton
+              showTooltip={false}
+              variant='ghost'
+              icon={<IoCaretUpSharp aria-hidden='true' />}
+              label='Открыть плеер'
+              onClick={() => dispatch(revealMiniPlayer())}
+            />
+          </div>
+        </div>
+      </footer>
+    );
+  }
 
   return (
-    <footer className={cn('mini-player', isCollapsed && 'mini-player--collapsed')}>
-      <div className='player-container mini-player__inner'>
-        <div className='mini-player__shell'>
-          <div className='mini-player__identity'>
-            <span className='mini-player__cover'>
+    <>
+      <footer className={cn('mini-player', isCollapsed && 'mini-player--collapsed')} style={playerPaletteStyle}>
+        <div className='player-container mini-player__inner'>
+          <div className='mini-player__layout'>
+            <button
+              type='button'
+              className='mini-player__cover-column'
+              onClick={() => setIsCoverViewerOpen(true)}
+              aria-label='Открыть обложку трека'
+            >
               {state.currentTrack.coverUrl ? (
                 <img
                   className='mini-player__cover-image'
@@ -154,153 +267,145 @@ export const MiniPlayer = () => {
                   alt={`Обложка ${state.currentTrack.title}`}
                 />
               ) : (
-                <FiMusic aria-hidden='true' />
+                <span className='mini-player__cover-fallback'>
+                  <IoMusicalNotesSharp aria-hidden='true' />
+                </span>
               )}
-            </span>
 
-            <div className='mini-player__track-meta'>
-              <Link className='mini-player__title' to={getTrackPath(state.currentTrack.id)}>
-                {state.currentTrack.title}
-              </Link>
-              <Link className='mini-player__artist' to={getProducerPath(state.currentTrack.producerDisplayName)}>
-                {state.currentTrack.producerDisplayName}
-              </Link>
-              <small className='mini-player__track-facts'>
-                {state.currentTrack.bpm} BPM • {state.currentTrack.key}
-                {state.currentTrack.album ? (
-                  <>
-                    {' '}•{' '}
-                    <Link className='mini-player__album-link' to={getAlbumPath(state.currentTrack.album)}>
-                      {state.currentTrack.album}
-                    </Link>
-                  </>
-                ) : null}
-              </small>
+              <span className='mini-player__cover-overlay' aria-hidden='true'>
+                <IoExpandSharp />
+              </span>
+            </button>
+
+            <div className='mini-player__main'>
+              <div className='mini-player__top'>
+                <div className='mini-player__track-meta'>
+                  <Link className='mini-player__title' to={getTrackPath(state.currentTrack.id)}>
+                    {state.currentTrack.title}
+                  </Link>
+
+                  <Link className='mini-player__artist' to={getProducerPath(state.currentTrack.producerDisplayName)}>
+                    {state.currentTrack.producerDisplayName}
+                  </Link>
+
+                  {state.currentTrack.album ? (
+                    <small className='mini-player__track-facts'>
+                      <Link className='mini-player__album-link' to={getAlbumPath(state.currentTrack.album)}>
+                        {state.currentTrack.album}
+                      </Link>
+                    </small>
+                  ) : null}
+                </div>
+
+                <div className='mini-player__transport'>
+                  <IconActionButton
+                    showTooltip={false}
+                    variant='ghost'
+                    icon={<IoPlaySkipBack aria-hidden='true' />}
+                    label='Предыдущий трек'
+                    onClick={() => void playPrevious()}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    className='mini-player__play-toggle'
+                    variant='ghost'
+                    icon={state.status === 'playing' ? <PiPauseFill aria-hidden='true' /> : <PiPlayFill aria-hidden='true' />}
+                    label={state.status === 'playing' ? 'Пауза' : 'Воспроизвести'}
+                    onClick={() => void togglePlayback()}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    variant='ghost'
+                    icon={<IoPlaySkipForward aria-hidden='true' />}
+                    label='Следующий трек'
+                    onClick={() => void playNext()}
+                  />
+                </div>
+
+                <div className='mini-player__modes'>
+                  <VolumeControl
+                    className='mini-player__volume-popover'
+                    volume={state.volume}
+                    onVolumeChange={setVolumeLevel}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    variant='ghost'
+                    className={cn('button--toggle-icon', 'button--toggle-state', state.isShuffleEnabled && 'is-active')}
+                    icon={<IoShuffleSharp aria-hidden='true' />}
+                    label={state.isShuffleEnabled ? 'Shuffle включен' : 'Shuffle выключен'}
+                    onClick={toggleShuffleMode}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    variant='ghost'
+                    className={cn('button--toggle-icon', 'button--toggle-state', state.repeatMode !== 'off' && 'is-active')}
+                    icon={
+                      <span className='mini-player__repeat-icon'>
+                        <IoRepeatSharp aria-hidden='true' />
+                        {state.repeatMode === 'one' ? <span className='mini-player__repeat-one'>1</span> : null}
+                      </span>
+                    }
+                    label={repeatLabel}
+                    onClick={cycleRepeat}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    variant='ghost'
+                    className={cn('button--toggle-icon', 'button--toggle-state', isQueueVisible && 'is-active')}
+                    icon={<RiPlayListFill aria-hidden='true' />}
+                    label={isQueueVisible ? 'Скрыть очередь' : 'Показать очередь'}
+                    onClick={() => setIsQueueVisible((previous) => !previous)}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    className='mini-player__collapse-toggle'
+                    variant='ghost'
+                    icon={isCollapsed ? <IoCaretUpSharp aria-hidden='true' /> : <IoCaretDownSharp aria-hidden='true' />}
+                    label={isCollapsed ? 'Развернуть плеер' : 'Свернуть плеер'}
+                    onClick={() => dispatch(toggleMiniPlayerCollapsed())}
+                  />
+
+                  <IconActionButton
+                    showTooltip={false}
+                    className='mini-player__hide-toggle'
+                    variant='ghost'
+                    icon={<IoCloseSharp aria-hidden='true' />}
+                    label='Скрыть плеер'
+                    onClick={() => dispatch(hideMiniPlayer())}
+                  />
+                </div>
+              </div>
+
+              <div className='mini-player__details'>
+                <div className='mini-player__timeline-row'>
+                  <span className='mini-player__time'>{formatTime(timelineValue)}</span>
+
+                  <SignalSeekBar
+                    className='mini-player__seek'
+                    size='compact'
+                    valueSec={state.progressSec}
+                    durationSec={state.durationSec}
+                    isPlaying={state.status === 'playing'}
+                    ariaLabel='Позиция воспроизведения'
+                    onCommit={seekTo}
+                    onPreviewChange={handleTimelinePreviewChange}
+                  />
+
+                  <span className='mini-player__time'>{formatTime(state.durationSec)}</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className='mini-player__transport'>
-            <IconActionButton
-              variant='ghost'
-              icon={<TbPlayerTrackPrevFilled aria-hidden='true' />}
-              label='Предыдущий трек'
-              onClick={() => void playPrevious()}
-            />
-
-            <IconActionButton
-              variant='primary'
-              icon={
-                state.status === 'playing' ? (
-                  <FaPauseCircle aria-hidden='true' />
-                ) : (
-                  <FaPlayCircle aria-hidden='true' />
-                )
-              }
-              label={state.status === 'playing' ? 'Пауза' : 'Воспроизвести'}
-              onClick={() => void togglePlayback()}
-            />
-
-            <IconActionButton
-              variant='ghost'
-              icon={<TbPlayerTrackNextFilled aria-hidden='true' />}
-              label='Следующий трек'
-              onClick={() => void playNext()}
-            />
-          </div>
-
-          <div className='mini-player__modes'>
-            <IconActionButton
-              variant='ghost'
-              className={cn(
-                'button--toggle-icon',
-                'button--toggle-state',
-                state.isShuffleEnabled && 'is-active',
-              )}
-              icon={<FiShuffle aria-hidden='true' />}
-              label={state.isShuffleEnabled ? 'Shuffle включен' : 'Shuffle выключен'}
-              onClick={toggleShuffleMode}
-            />
-
-            <IconActionButton
-              variant='ghost'
-              className={cn(
-                'button--toggle-icon',
-                'button--toggle-state',
-                state.repeatMode !== 'off' && 'is-active',
-              )}
-              icon={
-                <span className='mini-player__repeat-icon'>
-                  <FiRepeat aria-hidden='true' />
-                  {state.repeatMode === 'one' ? <span className='mini-player__repeat-one'>1</span> : null}
-                </span>
-              }
-              label={repeatLabel}
-              onClick={cycleRepeat}
-            />
-
-            <IconActionButton
-              variant='ghost'
-              className={cn(
-                'button--toggle-icon',
-                'button--toggle-state',
-                isQueueVisible && 'is-active',
-              )}
-              icon={<RiPlayList2Line aria-hidden='true' />}
-              label={isQueueVisible ? 'Скрыть очередь' : 'Показать очередь'}
-              onClick={() => setIsQueueVisible((previous) => !previous)}
-            />
-
-            <IconActionButton
-              className='mini-player__collapse-toggle'
-              variant='ghost'
-              icon={isCollapsed ? <FiChevronUp aria-hidden='true' /> : <FiChevronDown aria-hidden='true' />}
-              label={isCollapsed ? 'Развернуть плеер' : 'Свернуть плеер'}
-              onClick={() => setIsCollapsed((previous) => !previous)}
-            />
-          </div>
-        </div>
-
-        <div className='mini-player__details'>
-          <div className='mini-player__timeline-row'>
-            <span className='mini-player__time'>{formatTime(timelineValue)}</span>
-
-            <SignalSeekBar
-              className='mini-player__seek'
-              size='compact'
-              valueSec={state.progressSec}
-              durationSec={state.durationSec}
-              isPlaying={state.status === 'playing'}
-              ariaLabel='Позиция воспроизведения'
-              onCommit={seekTo}
-              onPreviewChange={(value, isInteracting) => {
-                setTimelinePreviewSec(isInteracting ? value : null);
-              }}
-            />
-
-            <span className='mini-player__time'>{formatTime(state.durationSec)}</span>
-          </div>
-
-          <div className='mini-player__meta-row'>
-            <span className='mini-player__queue'>Очередь {queuePosition}/{queueLength}</span>
-
-            <label className='mini-player__volume' style={volumeStyle}>
-              <FiVolume1 aria-hidden='true' />
-              <input
-                className='mini-player__volume-input'
-                type='range'
-                min={0}
-                max={1}
-                step={0.01}
-                value={state.volume}
-                aria-label='Громкость'
-                onChange={(event) => setVolumeLevel(Number(event.target.value))}
-              />
-              <FiVolume2 aria-hidden='true' />
-            </label>
-          </div>
-
           {isQueueVisible ? (
-            <section className='mini-player__queue-panel'>
+            <section className='mini-player__queue-panel mini-player__queue-panel--full'>
               <div className='row row--between'>
                 <strong>Очередь воспроизведения</strong>
                 <small className='page__subtitle'>
@@ -313,10 +418,7 @@ export const MiniPlayer = () => {
                   <button
                     key={`${track.id}-${index}`}
                     type='button'
-                    className={cn(
-                      'mini-player__queue-item',
-                      track.id === state.currentTrack?.id && 'mini-player__queue-item--active',
-                    )}
+                    className={cn('mini-player__queue-item', track.id === state.currentTrack?.id && 'mini-player__queue-item--active')}
                     onClick={() => void playQueueTrack(index)}
                   >
                     <span className='mini-player__queue-index'>{index + 1}</span>
@@ -324,14 +426,21 @@ export const MiniPlayer = () => {
                       <strong>{track.title}</strong>
                       <small>{track.producerDisplayName}</small>
                     </span>
-                    <span className='mini-player__queue-extra'>{track.bpm} BPM</span>
                   </button>
                 ))}
               </div>
             </section>
           ) : null}
         </div>
-      </div>
-    </footer>
+      </footer>
+
+      <CoverViewerModal
+        isOpen={isCoverViewerOpen}
+        onClose={() => setIsCoverViewerOpen(false)}
+        imageUrl={state.currentTrack.coverUrl}
+        title={state.currentTrack.title}
+        subtitle={state.currentTrack.producerDisplayName}
+      />
+    </>
   );
 };

@@ -1,6 +1,13 @@
 ﻿import { Outlet, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { type CSSProperties, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import { ensureMessagingBootstrap } from '@/entities/message/model/message.slice';
+import { selectPlayerCurrentTrack } from '@/entities/player/model/player.selectors';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import { ensureSessionUserProfile } from '@/entities/user/model/userProfile.slice';
+import { useCoverPalette } from '@/shared/lib/palette/useCoverPalette';
+import { lockBodyScroll, unlockBodyScroll } from '@/shared/lib/dom/bodyScrollLock';
+import { cn } from '@/shared/lib/cn';
 import {
   closeAllShellOverlays,
   closeSidebar,
@@ -10,6 +17,7 @@ import {
   selectIsNotificationsOpen,
   selectIsQuickCartOpen,
   selectIsSidebarOpen,
+  selectMiniPlayerMode,
 } from '@/widgets/app-shell/model/shell.selectors';
 import { AppHeader } from '@/widgets/app-shell/ui/AppHeader';
 import { AppSidebar } from '@/widgets/app-shell/ui/AppSidebar';
@@ -17,6 +25,28 @@ import { GlobalSearchOverlay } from '@/widgets/app-shell/ui/GlobalSearchOverlay'
 import { MiniPlayer } from '@/widgets/app-shell/ui/MiniPlayer';
 import { NotificationsPanel } from '@/widgets/app-shell/ui/NotificationsPanel';
 import { QuickCartPanel } from '@/widgets/app-shell/ui/QuickCartPanel';
+
+type AmbientMode = 'media' | 'general' | 'utility';
+
+const isMediaPath = (pathname: string) => {
+  return /^\/(tracks|albums|playlists)(\/|$)/.test(pathname);
+};
+
+const isUtilityPath = (pathname: string) => {
+  return /^\/(checkout|studio|moderation|admin)(\/|$)/.test(pathname);
+};
+
+const resolveAmbientMode = (pathname: string): AmbientMode => {
+  if (isMediaPath(pathname)) {
+    return 'media';
+  }
+
+  if (isUtilityPath(pathname)) {
+    return 'utility';
+  }
+
+  return 'general';
+};
 
 export const AppShell = () => {
   const dispatch = useAppDispatch();
@@ -26,10 +56,73 @@ export const AppShell = () => {
   const isQuickCartOpen = useAppSelector(selectIsQuickCartOpen);
   const isGlobalSearchOpen = useAppSelector(selectIsGlobalSearchOpen);
   const isNotificationsOpen = useAppSelector(selectIsNotificationsOpen);
+  const miniPlayerMode = useAppSelector(selectMiniPlayerMode);
+  const currentTrack = useAppSelector(selectPlayerCurrentTrack);
+  const sessionUser = useAppSelector(selectSessionUser);
+
+  const appPalette = useCoverPalette(currentTrack?.coverUrl);
+
+  const ambientMode = useMemo(
+    () => resolveAmbientMode(location.pathname),
+    [location.pathname],
+  );
+
+  const miniPlayerVisibleHeight = useMemo(() => {
+    if (!currentTrack) {
+      return '0rem';
+    }
+
+    if (miniPlayerMode === 'hidden') {
+      return '3.125rem';
+    }
+
+    if (miniPlayerMode === 'collapsed') {
+      return '4.5rem';
+    }
+
+    return '7.75rem';
+  }, [currentTrack, miniPlayerMode]);
+
+  const bottomUiGap = useMemo(() => {
+    if (!currentTrack) {
+      return '0rem';
+    }
+
+    if (miniPlayerMode === 'hidden') {
+      return '0.375rem';
+    }
+
+    if (miniPlayerMode === 'collapsed') {
+      return '0.625rem';
+    }
+
+    return '0.875rem';
+  }, [currentTrack, miniPlayerMode]);
+
+  const appLayoutStyle = {
+    ...appPalette.appStyleVars,
+    '--mini-player-visible-height': miniPlayerVisibleHeight,
+    '--bottom-ui-gap': bottomUiGap,
+  } as CSSProperties;
 
   useEffect(() => {
     dispatch(closeAllShellOverlays());
   }, [dispatch, location.pathname]);
+
+  useEffect(() => {
+    if (!sessionUser) {
+      return;
+    }
+
+    dispatch(ensureSessionUserProfile(sessionUser));
+    dispatch(
+      ensureMessagingBootstrap({
+        userId: sessionUser.id,
+        displayName: sessionUser.displayName,
+        role: sessionUser.role,
+      }),
+    );
+  }, [dispatch, sessionUser]);
 
   useEffect(() => {
     if (!isSidebarOpen) {
@@ -43,16 +136,21 @@ export const AppShell = () => {
     };
 
     window.addEventListener('keydown', onEscape);
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
 
     return () => {
       window.removeEventListener('keydown', onEscape);
-      document.body.style.removeProperty('overflow');
+      unlockBodyScroll();
     };
   }, [dispatch, isSidebarOpen]);
 
   return (
-    <div className='app-layout'>
+    <div
+      className={cn('app-layout', `app-layout--mode-${ambientMode}`)}
+      style={appLayoutStyle}
+      data-ambient-mode={ambientMode}
+      data-player-mode={miniPlayerMode}
+    >
       <AppHeader />
 
       <div className='shell-grid'>
@@ -79,3 +177,4 @@ export const AppShell = () => {
     </div>
   );
 };
+

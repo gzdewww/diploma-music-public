@@ -3,53 +3,173 @@ import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart } from '@/entities/cart/model/cart.slice';
 import { selectCartItems, selectCartTotal } from '@/entities/cart/model/cart.selectors';
-import { addPurchase } from '@/entities/order/model/order.slice';
+import { pushNotification } from '@/entities/notification/model/notification.slice';
+import { buildProducerLedgerId } from '@/entities/order/model/orderIdentity';
+import { selectPurchases } from '@/entities/order/model/order.selectors';
+import { addLicenseRecords, addPurchase, addTransactions } from '@/entities/order/model/order.slice';
+import type { LicenseRecord } from '@/entities/order/model/order.types';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { updateTokenBalance } from '@/entities/session/model/session.slice';
+import { useUpdateTrackLifecycleMutation } from '@/entities/track/api/tracks.api';
+import { env } from '@/shared/config/env';
 import { Button } from '@/shared/ui/button/Button';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
+import { PurchasedContentAccess } from '@/widgets/order-access/ui/PurchasedContentAccess';
+
+const PLATFORM_COMMISSION_RATE = 0.15;
 
 export const CheckoutPage = () => {
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [createdLicenses, setCreatedLicenses] = useState<LicenseRecord[]>([]);
+
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector(selectSessionUser);
   const items = useAppSelector(selectCartItems);
   const total = useAppSelector(selectCartTotal);
+  const purchases = useAppSelector(selectPurchases);
+  const [updateTrackLifecycle] = useUpdateTrackLifecycleMutation();
 
   const hasEnoughTokens = (user?.tokenBalance ?? 0) >= total;
+  const exclusiveSoldTrackIds = useMemo(() => {
+    const ids = new Set<string>();
+
+    purchases.forEach((purchase) => {
+      purchase.items.forEach((item) => {
+        if (item.license === 'EXCLUSIVE') {
+          ids.add(item.trackId);
+        }
+      });
+    });
+
+    return ids;
+  }, [purchases]);
+
+  const exclusiveConflicts = useMemo(
+    () => items.filter((item) => exclusiveSoldTrackIds.has(item.trackId)),
+    [exclusiveSoldTrackIds, items],
+  );
+  const hasExclusiveConflict = exclusiveConflicts.length > 0;
 
   const canCheckout = useMemo(
-    () => Boolean(user && items.length > 0 && hasEnoughTokens),
-    [hasEnoughTokens, items.length, user],
+    () =>
+      Boolean(user && items.length > 0 && hasEnoughTokens && !hasExclusiveConflict && !isProcessing),
+    [hasEnoughTokens, hasExclusiveConflict, isProcessing, items.length, user],
   );
 
-  const handleCheckout = () => {
-    if (!user || !canCheckout) {
+  const handleCheckout = async () => {
+    if (!user || !canCheckout || hasExclusiveConflict) {
       return;
     }
 
-    dispatch(
-      addPurchase({
-        id: `ord-${Date.now()}`,
-        createdAt: new Date().toISOString(),
+    setIsProcessing(true);
+
+    try {
+      const createdAt = new Date().toISOString();
+      const purchaseId = `ord-${Date.now()}`;
+
+      const purchase = {
+        id: purchaseId,
+        createdAt,
         total,
         buyerId: user.id,
         buyerDisplayName: user.displayName,
         items,
-      }),
-    );
+      };
 
-    dispatch(updateTokenBalance(user.tokenBalance - total));
-    dispatch(clearCart());
-    setIsSuccess(true);
+      const licenses: LicenseRecord[] = items.map((item, index) => ({
+        id: `lic-${purchaseId}-${index}`,
+        purchaseId,
+        issuedAt: createdAt,
+        buyerId: user.id,
+        buyerDisplayName: user.displayName,
+        producerDisplayName: item.producerDisplayName,
+        trackId: item.trackId,
+        trackTitle: item.title,
+        license: item.license,
+        price: item.price,
+        isExclusive: item.license === 'EXCLUSIVE',
+      }));
+
+      const buyerTransaction = {
+        id: `txn-purchase-${purchaseId}`,
+        createdAt,
+        userId: user.id,
+        userDisplayName: user.displayName,
+        type: 'PURCHASE' as const,
+        direction: 'DEBIT' as const,
+        amount: total,
+        status: 'COMPLETED' as const,
+        note: `Purchase of ${items.length} license(s)`,
+        relatedOrderId: purchaseId,
+      };
+
+      const producerRevenue = new Map<string, number>();
+      items.forEach((item) => {
+        const netAmount = Math.max(0, Math.floor(item.price * (1 - PLATFORM_COMMISSION_RATE)));
+        producerRevenue.set(
+          item.producerDisplayName,
+          (producerRevenue.get(item.producerDisplayName) ?? 0) + netAmount,
+        );
+      });
+
+      const producerTransactions = [...producerRevenue.entries()].map(
+        ([producerDisplayName, amount], index) => ({
+          id: `txn-sale-${purchaseId}-${index}`,
+          createdAt,
+          userId: buildProducerLedgerId(producerDisplayName),
+          userDisplayName: producerDisplayName,
+          type: 'SALE' as const,
+          direction: 'CREDIT' as const,
+          amount,
+          status: 'COMPLETED' as const,
+          note: `License sale for order ${purchaseId}`,
+          relatedOrderId: purchaseId,
+        }),
+      );
+
+      dispatch(addPurchase(purchase));
+      dispatch(addLicenseRecords(licenses));
+      dispatch(addTransactions([buyerTransaction, ...producerTransactions]));
+
+      const exclusiveTrackIds = Array.from(
+        new Set(items.filter((item) => item.license === 'EXCLUSIVE').map((item) => item.trackId)),
+      );
+
+      if (exclusiveTrackIds.length > 0) {
+        await Promise.allSettled(
+          exclusiveTrackIds.map((trackId) =>
+            updateTrackLifecycle({ trackId, lifecycleStatus: 'ARCHIVED' }).unwrap(),
+          ),
+        );
+      }
+
+      dispatch(updateTokenBalance(user.tokenBalance - total));
+      dispatch(clearCart());
+      dispatch(
+        pushNotification({
+          type: 'PURCHASE',
+          title: 'Покупка завершена',
+          description: `Заказ #${purchaseId} на ${total} токенов подтвержден.`,
+          actionPath: '/profile',
+          actionLabel: 'Открыть кабинет',
+          relatedEntityId: purchaseId,
+        }),
+      );
+
+      setCreatedLicenses(licenses);
+      setIsSuccess(true);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   if (items.length === 0 && !isSuccess) {
     return (
       <main className='page'>
         <header className='page__header'>
-          <h1 className='page__title'>Оформление заказа</h1>
+          <h1 className='page__title'>Оформление</h1>
         </header>
         <EmptyState title='Корзина пуста' description='Добавьте треки в корзину перед оформлением.' />
       </main>
@@ -59,17 +179,31 @@ export const CheckoutPage = () => {
   return (
     <main className='page'>
       <header className='page__header'>
-        <h1 className='page__title'>Оформление заказа</h1>
-        <p className='page__subtitle'>Проверьте состав заказа и подтвердите покупку лицензий.</p>
+        <h1 className='page__title'>Оформление</h1>
+        <p className='page__subtitle'>Проверьте заказ и подтвердите покупку лицензий.</p>
       </header>
 
       {isSuccess ? (
         <section className='panel grid'>
-          <strong>Покупка успешно завершена</strong>
-          <p className='page__subtitle'>Лицензии добавлены в ваш кабинет. Баланс обновлён.</p>
+          <strong>Покупка завершена</strong>
+          <p className='page__subtitle'>
+            Лицензии сформированы, транзакции записаны, баланс обновлён.
+            {env.useLocalData ? ' Режим local demo: операции сохраняются в клиентском state.' : ''}
+          </p>
+
+          <PurchasedContentAccess
+            licenses={createdLicenses}
+            title='Приобретённый контент'
+            subtitle='Откройте треки и скачайте лицензии/пакетные файлы после покупки.'
+            emptyMessage='Лицензии доступны в истории профиля.'
+            limit={12}
+          />
+
           <div className='row'>
-            <Button onClick={() => navigate('/profile')}>Перейти в кабинет</Button>
-            <Button variant='ghost' onClick={() => navigate('/catalog')}>Вернуться в каталог</Button>
+            <Button onClick={() => navigate('/profile')}>Открыть кабинет</Button>
+            <Button variant='ghost' onClick={() => navigate('/catalog')}>
+              Вернуться в каталог
+            </Button>
           </div>
         </section>
       ) : (
@@ -78,28 +212,40 @@ export const CheckoutPage = () => {
             <article key={`${item.trackId}-${item.license}`} className='row row--between'>
               <div>
                 <strong>{item.title}</strong>
-                <div className='page__subtitle'>{item.producerDisplayName} • {item.license}</div>
+                <div className='page__subtitle'>
+                  {item.producerDisplayName} • {item.license}
+                </div>
               </div>
-              <strong>{item.price} ток.</strong>
+              <strong>{item.price} токенов</strong>
             </article>
           ))}
 
           <hr className='divider' />
 
           <div className='row row--between'>
-            <strong className='cart-total-value'>Итого: {total} ток.</strong>
-            <span>Баланс: {user?.tokenBalance ?? 0} ток.</span>
+            <strong className='cart-total-value'>Итого: {total} токенов</strong>
+            <span>Баланс: {user?.tokenBalance ?? 0} токенов</span>
           </div>
 
           {!hasEnoughTokens ? (
-            <small className='form-hint form-hint--danger'>Недостаточно токенов для покупки.</small>
+            <small className='form-hint form-hint--danger'>Недостаточно токенов для оформления.</small>
           ) : null}
 
-          <Button disabled={!canCheckout} onClick={handleCheckout}>Подтвердить покупку</Button>
+          {hasExclusiveConflict ? (
+            <small className='form-hint form-hint--danger'>
+              В корзине есть треки с уже проданной Exclusive-лицензией:
+              {' '}
+              {exclusiveConflicts.map((item) => item.title).join(', ')}.
+              {' '}
+              Удалите их, чтобы продолжить.
+            </small>
+          ) : null}
+
+          <Button disabled={!canCheckout} onClick={() => void handleCheckout()}>
+            {isProcessing ? 'Оформляем...' : 'Подтвердить покупку'}
+          </Button>
         </section>
       )}
     </main>
   );
 };
-
-

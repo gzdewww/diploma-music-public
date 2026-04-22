@@ -1,5 +1,5 @@
 ﻿import { useCallback, useMemo } from 'react';
-import { FiShoppingBag, FiTrash, FiTrash2 } from 'react-icons/fi';
+import { IoBagHandleSharp as FiShoppingBag, IoTrash as FiTrash, IoTrashBin as FiTrash2 } from 'react-icons/io5';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart, removeCartItem } from '@/entities/cart/model/cart.slice';
@@ -33,6 +33,11 @@ export const CartPage = () => {
 
     return ids;
   }, [purchases]);
+
+  const hasExclusiveConflict = useMemo(
+    () => items.some((item) => exclusiveSoldTrackIds.has(item.trackId)),
+    [exclusiveSoldTrackIds, items],
+  );
 
   const handleClearCart = useCallback(() => {
     dispatch(clearCart());
@@ -106,11 +111,16 @@ export const CartPage = () => {
             {user && user.tokenBalance < total ? (
               <small className='form-hint form-hint--danger'>Недостаточно токенов для покупки.</small>
             ) : null}
+            {hasExclusiveConflict ? (
+              <small className='form-hint form-hint--danger'>
+                В корзине есть треки с уже проданной Exclusive-лицензией. Удалите их перед оформлением.
+              </small>
+            ) : null}
 
             <div className='grid cart-summary__actions'>
               <Button
                 startIcon={<FiShoppingBag aria-hidden='true' />}
-                disabled={!user || user.tokenBalance < total}
+                disabled={!user || user.tokenBalance < total || hasExclusiveConflict}
                 onClick={() => navigate('/checkout')}
               >
                 Оформить
@@ -125,8 +135,3 @@ export const CartPage = () => {
     </main>
   );
 };
-
-
-
-
-

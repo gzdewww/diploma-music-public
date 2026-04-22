@@ -6,7 +6,7 @@ export const LoginPage = () => {
       <header className='page__header'>
         <h1 className='page__title'>Вход в платформу</h1>
         <p className='page__subtitle'>
-          После входа система направит вас в нужный рабочий раздел в зависимости от роли аккаунта.
+          Обычный вход создаёт продюсерскую сессию. Роли администратора и модератора доступны только через отдельный demo-boundary.
         </p>
       </header>
 
@@ -14,4 +14,5 @@ export const LoginPage = () => {
     </main>
   );
 };
+
 

@@ -1,4 +1,4 @@
-﻿import { FiArrowRight, FiShoppingBag, FiTrash2 } from 'react-icons/fi';
+﻿import { IoArrowForward as FiArrowRight, IoBagHandleSharp as FiShoppingBag, IoTrashBin as FiTrash2 } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { removeCartItem } from '@/entities/cart/model/cart.slice';
@@ -22,7 +22,13 @@ export const QuickCartPanel = ({ isOpen, onClose }: QuickCartPanelProps) => {
   const count = useAppSelector(selectCartCount);
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title='Быстрая корзина' position='right'>
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title='Быстрая корзина'
+      position='right'
+      panelClassName='drawer-panel--glass'
+    >
       <section className='quick-cart'>
         <div className='quick-cart__meta row row--between'>
           <span>{count} позиций</span>
@@ -96,3 +102,4 @@ export const QuickCartPanel = ({ isOpen, onClose }: QuickCartPanelProps) => {
     </Drawer>
   );
 };
+

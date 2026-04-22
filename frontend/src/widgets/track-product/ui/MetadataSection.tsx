@@ -10,28 +10,28 @@ export const MetadataSection = ({ track }: MetadataSectionProps) => {
   return (
     <section className='panel track-metadata'>
       <div className='track-metadata__head'>
-        <h2 className='page-section__title'>Track Intelligence</h2>
-        <p className='page__subtitle'>Структурированные данные трека для быстрого продакшн-решения.</p>
+        <h2 className='page-section__title'>Данные трека</h2>
+        <p className='page__subtitle'>Структурированные параметры для быстрого продакшн-решения.</p>
       </div>
 
       <div className='track-metadata__facts'>
         <article className='track-metadata__fact'>
-          <span>Tempo</span>
+          <span>Темп</span>
           <strong>{track.bpm} BPM</strong>
         </article>
 
         <article className='track-metadata__fact'>
-          <span>Key</span>
+          <span>Тональность</span>
           <strong>{track.key}</strong>
         </article>
 
         <article className='track-metadata__fact'>
-          <span>Release</span>
+          <span>Релиз</span>
           <strong>{new Date(track.createdAt).toLocaleDateString('ru-RU')}</strong>
         </article>
 
         <article className='track-metadata__fact'>
-          <span>Album</span>
+          <span>Альбом</span>
           {track.album ? (
             <strong>
               <Link className='track-scene__link' to={getAlbumPath(track.album)}>
@@ -39,14 +39,14 @@ export const MetadataSection = ({ track }: MetadataSectionProps) => {
               </Link>
             </strong>
           ) : (
-            <strong>Single</strong>
+            <strong>Сингл</strong>
           )}
         </article>
       </div>
 
       <div className='track-metadata__clusters'>
         <div className='track-metadata__cluster'>
-          <small>Genres</small>
+          <small>Жанры</small>
           <div className='track-meta-cloud'>
             {track.genres.map((genre) => (
               <span key={genre} className='track-meta-pill'>
@@ -57,7 +57,7 @@ export const MetadataSection = ({ track }: MetadataSectionProps) => {
         </div>
 
         <div className='track-metadata__cluster'>
-          <small>Tags</small>
+          <small>Теги</small>
           <div className='track-meta-cloud'>
             {track.tags.length > 0 ? (
               track.tags.map((tag) => {

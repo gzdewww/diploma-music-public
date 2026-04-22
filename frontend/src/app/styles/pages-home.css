@@ -5,7 +5,7 @@
   border-radius: var(--radius-lg);
   border: 0.0625rem solid var(--color-border);
   background:
-    radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--primary-accent) 10%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 80% 20%, color-mix(in srgb, rgb(var(--dynamic-rgb)) 10%, transparent) 0%, transparent 45%),
     linear-gradient(160deg, color-mix(in srgb, var(--card) 88%, black 12%), var(--surface));
   padding: var(--space-5);
 }
@@ -39,11 +39,11 @@
 .genre-chip:hover {
   border-color: var(--color-border-soft);
   color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--primary-accent) 10%, var(--card));
+  background: color-mix(in srgb, rgb(var(--dynamic-rgb)) 10%, var(--card));
 }
 
 .genre-chip span {
-  color: var(--primary-accent);
+  color: rgb(var(--dynamic-rgb));
 }
 
 .producer-grid {
@@ -68,7 +68,7 @@
   border-radius: 999rem;
   border: 0.0625rem solid var(--color-border-soft);
   background: color-mix(in srgb, var(--card) 88%, black 12%);
-  color: var(--primary-accent);
+  color: rgb(var(--dynamic-rgb));
   display: inline-grid;
   place-items: center;
 }
@@ -83,4 +83,56 @@
   .discovery-hero {
     grid-template-columns: 1fr;
   }
+}
+
+
+.followed-feed,
+.followed-feed-events {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.followed-feed__head {
+  align-items: flex-start;
+}
+
+.followed-feed__list,
+.followed-feed-events ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.followed-feed__item {
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--card) 90%, black 10%);
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  display: grid;
+  gap: 0.1875rem;
+}
+
+.followed-feed__item a {
+  color: inherit;
+}
+
+.followed-feed__item a:hover {
+  color: rgb(var(--dynamic-soft-rgb));
+}
+
+.followed-feed__item small {
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+}
+
+.followed-feed-events li {
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--card) 90%, black 10%);
+  padding: 0.5rem 0.625rem;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
 }

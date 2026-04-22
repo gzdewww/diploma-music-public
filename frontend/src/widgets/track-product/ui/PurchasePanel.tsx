@@ -1,4 +1,4 @@
-﻿import { FiShoppingBag } from 'react-icons/fi';
+﻿import { IoBagHandleSharp as FiShoppingBag } from 'react-icons/io5';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
 
 interface PurchasePanelProps {
@@ -25,7 +25,7 @@ export const PurchasePanel = ({
   return (
     <section className='panel purchase-panel'>
       <div className='purchase-panel__head'>
-        <small>Purchase cockpit</small>
+        <small>Покупка</small>
         <h3>Покупка лицензии</h3>
         <p className='page__subtitle'>
           Выбран режим: <strong>{selectedLicense}</strong>
@@ -73,3 +73,4 @@ export const PurchasePanel = ({
     </section>
   );
 };
+

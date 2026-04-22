@@ -3,6 +3,7 @@
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -37,6 +38,16 @@ export const Tooltip = ({
   const bubbleRef = useRef<HTMLSpanElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, placement: 'top' });
+
+  const canHover = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    return window.matchMedia('(hover: hover)').matches;
+  }, []);
+
+  const isEnabled = !disabled && canHover;
 
   const closeTooltip = useCallback(() => {
     if (timeoutRef.current) {
@@ -109,7 +120,11 @@ export const Tooltip = ({
   }, [isOpen, updatePosition]);
 
   const openWithDelay = useCallback(() => {
-    if (disabled) {
+    if (!isEnabled) {
+      return;
+    }
+
+    if (anchorRef.current?.closest('[data-tooltip-disabled="true"], .mini-player, .mini-player-dock')) {
       return;
     }
 
@@ -120,7 +135,7 @@ export const Tooltip = ({
     timeoutRef.current = window.setTimeout(() => {
       setIsOpen(true);
     }, delayMs);
-  }, [delayMs, disabled]);
+  }, [delayMs, isEnabled]);
 
   const portalReady = typeof document !== 'undefined';
 
@@ -132,13 +147,10 @@ export const Tooltip = ({
       onMouseLeave={closeTooltip}
       onFocus={openWithDelay}
       onBlur={closeTooltip}
-      onTouchStart={openWithDelay}
-      onTouchEnd={closeTooltip}
-      onTouchCancel={closeTooltip}
-      aria-describedby={isOpen ? tooltipId : undefined}
+      aria-describedby={isOpen && isEnabled ? tooltipId : undefined}
     >
       {children}
-      {isOpen && portalReady
+      {isOpen && isEnabled && portalReady
         ? createPortal(
             <span
               ref={bubbleRef}

@@ -1,10 +1,11 @@
-﻿import { createSlice } from '@reduxjs/toolkit';
+﻿import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 interface ShellUiState {
   isSidebarOpen: boolean;
   isQuickCartOpen: boolean;
   isGlobalSearchOpen: boolean;
   isNotificationsOpen: boolean;
+  miniPlayerMode: 'expanded' | 'collapsed' | 'hidden';
 }
 
 const initialState: ShellUiState = {
@@ -12,6 +13,7 @@ const initialState: ShellUiState = {
   isQuickCartOpen: false,
   isGlobalSearchOpen: false,
   isNotificationsOpen: false,
+  miniPlayerMode: 'expanded',
 };
 
 export const shellSlice = createSlice({
@@ -70,6 +72,20 @@ export const shellSlice = createSlice({
       state.isGlobalSearchOpen = false;
       state.isNotificationsOpen = false;
     },
+    setMiniPlayerMode: (state, action: PayloadAction<ShellUiState['miniPlayerMode']>) => {
+      state.miniPlayerMode = action.payload;
+    },
+    toggleMiniPlayerCollapsed: (state) => {
+      state.miniPlayerMode = state.miniPlayerMode === 'collapsed' ? 'expanded' : 'collapsed';
+    },
+    hideMiniPlayer: (state) => {
+      state.miniPlayerMode = 'hidden';
+    },
+    revealMiniPlayer: (state) => {
+      if (state.miniPlayerMode === 'hidden') {
+        state.miniPlayerMode = 'collapsed';
+      }
+    },
   },
 });
 
@@ -84,4 +100,8 @@ export const {
   toggleNotifications,
   closeNotifications,
   closeAllShellOverlays,
+  setMiniPlayerMode,
+  toggleMiniPlayerCollapsed,
+  hideMiniPlayer,
+  revealMiniPlayer,
 } = shellSlice.actions;

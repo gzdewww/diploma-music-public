@@ -24,7 +24,7 @@ export const LicenseComparison = ({
   return (
     <section className='panel track-licensing'>
       <div className='track-licensing__head'>
-        <h2 className='page-section__title'>Licensing Strategy</h2>
+        <h2 className='page-section__title'>Лицензионная стратегия</h2>
         <p className='page__subtitle'>
           Сравните сценарии использования и выберите уровень контроля под релиз.
         </p>

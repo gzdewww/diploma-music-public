@@ -58,6 +58,10 @@ export const SignalSeekBar = ({
   }, [isInteracting, maxDuration, onPreviewChange, valueSec]);
 
   const commitPreview = useCallback(() => {
+    if (interactionMode === 'idle' && previewRef.current === null) {
+      return;
+    }
+
     const nextValue = clamp(previewRef.current ?? valueSec, 0, maxDuration);
 
     setInteractionMode('idle');
@@ -68,7 +72,7 @@ export const SignalSeekBar = ({
     if (Math.abs(nextValue - valueSec) > 0.01) {
       onCommit(nextValue);
     }
-  }, [maxDuration, onCommit, onPreviewChange, valueSec]);
+  }, [interactionMode, maxDuration, onCommit, onPreviewChange, valueSec]);
 
   useEffect(() => {
     if (interactionMode !== 'pointer') {
@@ -112,10 +116,12 @@ export const SignalSeekBar = ({
   };
 
   const progressPercent = clamp((resolvedValueSec / maxDuration) * 100, 0, 100);
-  const stableProgress = Number(progressPercent.toFixed(3));
+  const stableProgress = Number(progressPercent.toFixed(2));
+  const stableRatio = Number((stableProgress / 100).toFixed(4));
 
   const style = {
     '--signal-progress': `${stableProgress}%`,
+    '--signal-progress-ratio': `${stableRatio}`,
   } as CSSProperties;
 
   return (

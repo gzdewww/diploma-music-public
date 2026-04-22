@@ -6,6 +6,12 @@ const initialState: SessionState = {
   user: null,
 };
 
+interface SessionProfilePatch {
+  displayName?: string;
+  avatarUrl?: string | null;
+  isVerified?: boolean;
+}
+
 export const sessionSlice = createSlice({
   name: 'session',
   initialState,
@@ -20,10 +26,39 @@ export const sessionSlice = createSlice({
     },
     updateTokenBalance: (state, action: PayloadAction<number>) => {
       if (state.user) {
-        state.user.tokenBalance = action.payload;
+        state.user.tokenBalance = Math.max(0, action.payload);
+      }
+    },
+    changeTokenBalanceBy: (state, action: PayloadAction<number>) => {
+      if (state.user) {
+        state.user.tokenBalance = Math.max(0, state.user.tokenBalance + action.payload);
+      }
+    },
+    updateSessionUserProfile: (state, action: PayloadAction<SessionProfilePatch>) => {
+      if (!state.user) {
+        return;
+      }
+
+      if (action.payload.displayName !== undefined) {
+        state.user.displayName = action.payload.displayName;
+      }
+
+      if (action.payload.avatarUrl !== undefined) {
+        state.user.avatarUrl = action.payload.avatarUrl;
+      }
+
+      if (action.payload.isVerified !== undefined) {
+        state.user.isVerified = action.payload.isVerified;
       }
     },
   },
 });
 
-export const { setSession, clearSession, updateTokenBalance } = sessionSlice.actions;
+export const {
+  setSession,
+  clearSession,
+  updateTokenBalance,
+  changeTokenBalanceBy,
+  updateSessionUserProfile,
+} = sessionSlice.actions;
+

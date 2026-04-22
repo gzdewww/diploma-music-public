@@ -5,3 +5,4 @@ export const selectIsSidebarOpen = (state: RootState) => state.shell.isSidebarOp
 export const selectIsQuickCartOpen = (state: RootState) => state.shell.isQuickCartOpen;
 export const selectIsGlobalSearchOpen = (state: RootState) => state.shell.isGlobalSearchOpen;
 export const selectIsNotificationsOpen = (state: RootState) => state.shell.isNotificationsOpen;
+export const selectMiniPlayerMode = (state: RootState) => state.shell.miniPlayerMode;

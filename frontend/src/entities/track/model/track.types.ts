@@ -1,4 +1,5 @@
 ﻿export type CatalogSort = 'newest' | 'popular' | 'price_asc' | 'price_desc';
+export type TrackLifecycleStatus = 'DRAFT' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED';
 
 export interface TrackPriceTable {
   basic: number;
@@ -19,6 +20,8 @@ export interface TrackSummary {
   previewUrl: string;
   prices: TrackPriceTable;
   likes: number;
+  lifecycleStatus: TrackLifecycleStatus;
+  isPublished: boolean;
   isArchived: boolean;
   createdAt: string;
 }
@@ -29,6 +32,15 @@ export interface CatalogTracksParams {
   q?: string;
   genre?: string;
   sort?: CatalogSort;
+  producerName?: string;
+  uploadedFrom?: string;
+  uploadedTo?: string;
+  bpmMin?: number;
+  bpmMax?: number;
+  keyQuery?: string;
+  priceMin?: number;
+  priceMax?: number;
+  includeUnpublished?: boolean;
 }
 
 export interface CatalogTracksResponse {
@@ -47,8 +59,7 @@ export interface TrackUploadPayload {
   basicPrice: number;
   premiumPrice: number;
   exclusivePrice: number;
+  publishNow?: boolean;
   previewFile: File;
   stemsArchive?: File;
 }
-
-

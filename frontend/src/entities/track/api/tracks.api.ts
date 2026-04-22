@@ -1,15 +1,26 @@
 ﻿import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
 import { env } from '@/shared/config/env';
-import { getLocalCatalog, getLocalTrackById } from '@/entities/track/api/localCatalog';
+import {
+  createLocalTrackFromUpload,
+  getLocalCatalog,
+  getLocalTrackById,
+  updateLocalTrackLifecycle,
+} from '@/entities/track/api/localCatalog';
 import type {
   CatalogTracksParams,
   CatalogTracksResponse,
+  TrackLifecycleStatus,
   TrackSummary,
   TrackUploadPayload,
 } from '@/entities/track/model/track.types';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface TrackLifecycleUpdatePayload {
+  trackId: string;
+  lifecycleStatus: TrackLifecycleStatus;
+}
 
 export const tracksApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -60,11 +71,24 @@ export const tracksApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, trackId) => [{ type: 'Track', id: trackId }],
     }),
 
-    createTrack: builder.mutation<{ id: string }, TrackUploadPayload>({
-      async queryFn(payload, _api, _extraOptions, baseQuery) {
+    createTrack: builder.mutation<{ id: string; lifecycleStatus: TrackLifecycleStatus }, TrackUploadPayload>({
+      async queryFn(payload, api, _extraOptions, baseQuery) {
         if (env.useLocalData) {
           await wait(400);
-          return { data: { id: `trk-upload-${Date.now()}` } };
+
+          const sessionState = api.getState() as {
+            session?: { user?: { displayName?: string } };
+          };
+
+          const producerDisplayName =
+            sessionState.session?.user?.displayName?.trim() || 'local.producer';
+
+          const created = createLocalTrackFromUpload(payload, {
+            producerDisplayName,
+            publishNow: payload.publishNow ?? true,
+          });
+
+          return { data: { id: created.id, lifecycleStatus: created.lifecycleStatus } };
         }
 
         const formData = new FormData();
@@ -76,6 +100,7 @@ export const tracksApi = baseApi.injectEndpoints({
         formData.append('basicPrice', String(payload.basicPrice));
         formData.append('premiumPrice', String(payload.premiumPrice));
         formData.append('exclusivePrice', String(payload.exclusivePrice));
+        formData.append('publishNow', String(payload.publishNow ?? true));
         formData.append('previewFile', payload.previewFile);
 
         if (payload.stemsArchive) {
@@ -92,9 +117,49 @@ export const tracksApi = baseApi.injectEndpoints({
           return { error: result.error as FetchBaseQueryError };
         }
 
-        return { data: result.data as { id: string } };
+        return {
+          data: result.data as { id: string; lifecycleStatus: TrackLifecycleStatus },
+        };
       },
       invalidatesTags: ['Track'],
+    }),
+
+    updateTrackLifecycle: builder.mutation<TrackSummary, TrackLifecycleUpdatePayload>({
+      async queryFn(payload, _api, _extraOptions, baseQuery) {
+        if (env.useLocalData) {
+          await wait(180);
+          const updated = updateLocalTrackLifecycle(payload.trackId, payload.lifecycleStatus);
+
+          if (!updated) {
+            return {
+              error: {
+                status: 404,
+                data: { message: 'Track not found' },
+              } as FetchBaseQueryError,
+            };
+          }
+
+          return { data: updated };
+        }
+
+        const result = await baseQuery({
+          url: `/tracks/${payload.trackId}/lifecycle`,
+          method: 'PATCH',
+          body: {
+            lifecycleStatus: payload.lifecycleStatus,
+          },
+        });
+
+        if (result.error) {
+          return { error: result.error as FetchBaseQueryError };
+        }
+
+        return { data: result.data as TrackSummary };
+      },
+      invalidatesTags: (_result, _error, payload) => [
+        'Track',
+        { type: 'Track', id: payload.trackId },
+      ],
     }),
   }),
 });
@@ -103,5 +168,6 @@ export const {
   useGetCatalogTracksQuery,
   useGetTrackByIdQuery,
   useCreateTrackMutation,
+  useUpdateTrackLifecycleMutation,
 } = tracksApi;
 

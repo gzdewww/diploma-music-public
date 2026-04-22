@@ -48,7 +48,7 @@
 .textarea:focus {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 0.1875rem var(--focus-ring);
-  background: color-mix(in srgb, var(--color-surface-soft) 84%, var(--soft-accent) 16%);
+  background: color-mix(in srgb, var(--color-surface-soft) 82%, rgb(var(--dynamic-soft-rgb)) 18%);
 }
 
 .textarea {
@@ -124,33 +124,33 @@
 }
 
 .button--primary {
-  color: var(--background);
-  background: var(--primary-accent);
-  border-color: color-mix(in srgb, var(--primary-accent) 85%, var(--primary-text) 15%);
-  box-shadow: 0 0.375rem 1.125rem -0.625rem color-mix(in srgb, var(--primary-accent) 44%, transparent);
+  color: color-mix(in srgb, var(--background) 84%, black 16%);
+  background: color-mix(in srgb, rgb(var(--dynamic-rgb)) 78%, rgb(var(--dynamic-soft-rgb)) 22%);
+  border-color: color-mix(in srgb, rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb))) 62%, rgb(var(--dynamic-border-rgb)) 38%);
+  box-shadow: 0 0.375rem 1.125rem -0.625rem rgb(var(--dynamic-glow-rgb) / 0.4);
 }
 
 .button--primary:hover:not(:disabled) {
-  background: var(--soft-accent);
-  box-shadow: 0 0.625rem 1.25rem -0.75rem color-mix(in srgb, var(--soft-accent) 52%, transparent);
+  background: color-mix(in srgb, rgb(var(--dynamic-soft-rgb)) 82%, rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb))) 18%);
+  box-shadow: 0 0.625rem 1.25rem -0.75rem rgb(var(--dynamic-glow-rgb) / 0.5);
 }
 
 .button--secondary {
   color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--primary-accent) 14%, var(--color-surface-soft));
-  border-color: color-mix(in srgb, var(--primary-accent) 38%, var(--color-border));
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-rgb)) 26%, var(--color-surface-soft));
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 48%, var(--color-border));
 }
 
 .button--ghost {
   color: var(--color-text-secondary);
   background: transparent;
-  border-color: var(--color-border);
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 38%, var(--color-border));
 }
 
 .button--ghost:hover:not(:disabled) {
   color: var(--color-text-primary);
-  border-color: var(--color-border-soft);
-  background: color-mix(in srgb, var(--color-surface-elevated) 82%, black 18%);
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 58%, var(--color-border-soft));
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-hover-rgb)) 26%, var(--color-surface-elevated));
 }
 
 .button--danger {
@@ -169,14 +169,14 @@
 .button--toggle-icon.is-active,
 .button--toggle-text.is-active,
 .button--toggle-state.is-active {
-  border-color: color-mix(in srgb, var(--primary-accent) 50%, var(--color-border-soft));
-  color: var(--primary-text);
-  background: color-mix(in srgb, var(--primary-accent) 14%, var(--color-surface-soft));
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 64%, var(--color-border-soft));
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-active-rgb)) 42%, var(--color-surface-soft));
 }
 
 .button--toggle-like.is-active .button__icon,
 .button--toggle-favorite.is-active .button__icon {
-  color: var(--primary-accent);
+  color: rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb)));
 }
 
 .button--like-counter {
@@ -218,6 +218,7 @@
   gap: 0.5rem;
   padding-inline: var(--space-3);
 }
+
 
 
 

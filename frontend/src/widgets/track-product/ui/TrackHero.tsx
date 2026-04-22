@@ -1,4 +1,11 @@
-﻿import { FaBookmark, FaHeart, FaPauseCircle, FaPlayCircle, FaRegBookmark, FaRegHeart } from 'react-icons/fa';
+﻿import {
+  IoBookmark as FaBookmark,
+  IoBookmark as FaRegBookmark,
+  IoExpandSharp,
+  IoHeart as FaHeart,
+  IoHeart as FaRegHeart,
+} from 'react-icons/io5';
+import { PiPauseFill as FaPauseCircle, PiPlayFill as FaPlayCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 import { cn } from '@/shared/lib/cn';
 import { getAlbumPath, getProducerPath } from '@/shared/lib/marketplaceLinks';
@@ -8,26 +15,26 @@ interface TrackHeroProps {
   track: TrackSummary;
   likesCount: number;
   viewsCount: number;
-  favoriteCount: number;
   liked: boolean;
   favorited: boolean;
   isPlaying: boolean;
   onTogglePlay: () => void;
   onToggleLike: () => void;
   onToggleFavorite: () => void;
+  onOpenCover?: () => void;
 }
 
 export const TrackHero = ({
   track,
   likesCount,
   viewsCount,
-  favoriteCount,
   liked,
   favorited,
   isPlaying,
   onTogglePlay,
   onToggleLike,
   onToggleFavorite,
+  onOpenCover,
 }: TrackHeroProps) => {
   return (
     <section className='track-scene'>
@@ -36,7 +43,18 @@ export const TrackHero = ({
 
         <div className='track-scene__cover-wrap'>
           {track.coverUrl ? (
-            <img src={track.coverUrl} alt={`Обложка ${track.title}`} className='track-scene__cover' />
+            <button
+              type='button'
+              className='track-scene__cover-button'
+              aria-label='Открыть обложку'
+              onClick={onOpenCover}
+            >
+              <img src={track.coverUrl} alt={`Обложка ${track.title}`} className='track-scene__cover' />
+
+              <span className='track-scene__cover-overlay' aria-hidden='true'>
+                <IoExpandSharp />
+              </span>
+            </button>
           ) : (
             <div className='track-scene__cover track-scene__cover--fallback'>Нет обложки</div>
           )}
@@ -44,7 +62,7 @@ export const TrackHero = ({
       </div>
 
       <div className='track-scene__identity'>
-        <span className='track-scene__eyebrow'>Track scene</span>
+        <span className='track-scene__eyebrow'>Сцена трека</span>
 
         <div className='track-scene__title-wrap'>
           <h1 className={cn('page__title', track.title.trim().length > 34 && 'page__title--compact')}>
@@ -69,8 +87,7 @@ export const TrackHero = ({
 
         <div className='track-scene__social'>
           <span className='track-meta-pill'>Лайки: {likesCount}</span>
-          <span className='track-meta-pill'>Избранное: {favoriteCount}</span>
-          <span className='track-meta-pill'>Просмотры: {viewsCount}</span>
+          <span className='track-meta-pill'>Прослушивания: {viewsCount}</span>
           <span className='track-meta-pill'>от {track.prices.basic} ток.</span>
         </div>
 
@@ -86,14 +103,14 @@ export const TrackHero = ({
           <button
             type='button'
             className='button button--primary'
-            aria-label={isPlaying ? 'Пауза' : 'Play'}
+            aria-label={isPlaying ? 'Пауза' : 'Воспроизвести'}
             onClick={onTogglePlay}
           >
             <span className='button__content'>
               <span className='button__icon'>
                 {isPlaying ? <FaPauseCircle aria-hidden='true' /> : <FaPlayCircle aria-hidden='true' />}
               </span>
-              <span className='button__label'>{isPlaying ? 'Pause' : 'Play'}</span>
+              <span className='button__label'>{isPlaying ? 'Пауза' : 'Слушать'}</span>
             </span>
           </button>
 
@@ -142,3 +159,7 @@ export const TrackHero = ({
     </section>
   );
 };
+
+
+
+

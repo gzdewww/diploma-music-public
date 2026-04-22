@@ -1,5 +1,11 @@
 ﻿import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { FiColumns, FiFilter, FiGrid, FiList, FiRefreshCw } from 'react-icons/fi';
+import {
+  IoFilter as FiFilter,
+  IoGrid as FiColumns,
+  IoGrid as FiGrid,
+  IoList as FiList,
+  IoRefresh as FiRefreshCw,
+} from 'react-icons/io5';
 import { useSearchParams } from 'react-router-dom';
 import { useGetGenresQuery } from '@/entities/genre/api/genres.api';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
@@ -21,10 +27,28 @@ type LocalCatalogFilters = {
   q: string;
   genre: string;
   sort: CatalogSort;
+  producerName: string;
   bpmMin: string;
   bpmMax: string;
   key: string;
+  priceMin: string;
   priceMax: string;
+  uploadedFrom: string;
+  uploadedTo: string;
+};
+
+const defaultFilters: LocalCatalogFilters = {
+  q: '',
+  genre: '',
+  sort: 'newest',
+  producerName: '',
+  bpmMin: '',
+  bpmMax: '',
+  key: '',
+  priceMin: '',
+  priceMax: '',
+  uploadedFrom: '',
+  uploadedTo: '',
 };
 
 const isTrackViewMode = (value: string | null): value is TrackViewMode =>
@@ -45,38 +69,72 @@ const viewModeOptions: Array<{ value: TrackViewMode; label: string; icon: ReactN
   { value: 'table', label: 'Таблица', icon: <FiColumns aria-hidden='true' /> },
 ];
 
-const parseInitialFilters = (params: URLSearchParams): LocalCatalogFilters => {
-  const sortParam = params.get('sort');
-  const sort: CatalogSort =
-    sortParam === 'popular' || sortParam === 'price_asc' || sortParam === 'price_desc' || sortParam === 'newest'
-      ? sortParam
-      : 'newest';
+const parseCatalogSort = (value: string | null): CatalogSort => {
+  if (value === 'popular' || value === 'price_asc' || value === 'price_desc' || value === 'newest') {
+    return value;
+  }
 
-  return {
-    q: params.get('q') ?? '',
-    genre: params.get('genre') ?? '',
-    sort,
-    bpmMin: '',
-    bpmMax: '',
-    key: '',
-    priceMax: '',
-  };
+  return 'newest';
 };
 
+const parseInitialFilters = (params: URLSearchParams): LocalCatalogFilters => ({
+  q: params.get('q') ?? defaultFilters.q,
+  genre: params.get('genre') ?? defaultFilters.genre,
+  sort: parseCatalogSort(params.get('sort')),
+  producerName: params.get('producer') ?? defaultFilters.producerName,
+  bpmMin: params.get('bpmMin') ?? defaultFilters.bpmMin,
+  bpmMax: params.get('bpmMax') ?? defaultFilters.bpmMax,
+  key: params.get('key') ?? defaultFilters.key,
+  priceMin: params.get('priceMin') ?? defaultFilters.priceMin,
+  priceMax: params.get('priceMax') ?? defaultFilters.priceMax,
+  uploadedFrom: params.get('uploadedFrom') ?? defaultFilters.uploadedFrom,
+  uploadedTo: params.get('uploadedTo') ?? defaultFilters.uploadedTo,
+});
+
+const parseNumberFilter = (value: string): number | undefined => {
+  if (value.trim() === '') {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+const buildApiFilters = (filters: LocalCatalogFilters): CatalogTracksParams => ({
+  page: 1,
+  pageSize: 120,
+  q: filters.q || undefined,
+  genre: filters.genre || undefined,
+  sort: filters.sort,
+  producerName: filters.producerName || undefined,
+  uploadedFrom: filters.uploadedFrom || undefined,
+  uploadedTo: filters.uploadedTo || undefined,
+  bpmMin: parseNumberFilter(filters.bpmMin),
+  bpmMax: parseNumberFilter(filters.bpmMax),
+  keyQuery: filters.key || undefined,
+  priceMin: parseNumberFilter(filters.priceMin),
+  priceMax: parseNumberFilter(filters.priceMax),
+});
+
 const matchTrack = (track: TrackSummary, filters: LocalCatalogFilters) => {
-  const bpmMin = Number(filters.bpmMin);
-  const bpmMax = Number(filters.bpmMax);
-  const priceMax = Number(filters.priceMax);
+  const bpmMin = parseNumberFilter(filters.bpmMin);
+  const bpmMax = parseNumberFilter(filters.bpmMax);
+  const priceMin = parseNumberFilter(filters.priceMin);
+  const priceMax = parseNumberFilter(filters.priceMax);
 
-  if (Number.isFinite(bpmMin) && filters.bpmMin !== '' && track.bpm < bpmMin) {
+  if (typeof bpmMin === 'number' && track.bpm < bpmMin) {
     return false;
   }
 
-  if (Number.isFinite(bpmMax) && filters.bpmMax !== '' && track.bpm > bpmMax) {
+  if (typeof bpmMax === 'number' && track.bpm > bpmMax) {
     return false;
   }
 
-  if (Number.isFinite(priceMax) && filters.priceMax !== '' && track.prices.basic > priceMax) {
+  if (typeof priceMin === 'number' && track.prices.basic < priceMin) {
+    return false;
+  }
+
+  if (typeof priceMax === 'number' && track.prices.basic > priceMax) {
     return false;
   }
 
@@ -84,7 +142,39 @@ const matchTrack = (track: TrackSummary, filters: LocalCatalogFilters) => {
     return false;
   }
 
+  if (
+    filters.producerName.trim() &&
+    !track.producerDisplayName.toLowerCase().includes(filters.producerName.trim().toLowerCase())
+  ) {
+    return false;
+  }
+
+  if (filters.uploadedFrom) {
+    const from = new Date(filters.uploadedFrom);
+    from.setHours(0, 0, 0, 0);
+
+    if (+new Date(track.createdAt) < +from) {
+      return false;
+    }
+  }
+
+  if (filters.uploadedTo) {
+    const to = new Date(filters.uploadedTo);
+    to.setHours(23, 59, 59, 999);
+
+    if (+new Date(track.createdAt) > +to) {
+      return false;
+    }
+  }
+
   return true;
+};
+
+const sortLabelByValue: Record<CatalogSort, string> = {
+  newest: 'Сначала новые',
+  popular: 'Популярные',
+  price_asc: 'Цена ↑',
+  price_desc: 'Цена ↓',
 };
 
 export const CatalogPage = () => {
@@ -95,13 +185,7 @@ export const CatalogPage = () => {
   const [filters, setFilters] = useState<LocalCatalogFilters>(parseInitialFilters(searchParams));
   const [draftFilters, setDraftFilters] = useState<LocalCatalogFilters>(parseInitialFilters(searchParams));
 
-  const apiFilters: CatalogTracksParams = {
-    page: 1,
-    pageSize: 100,
-    q: filters.q || undefined,
-    genre: filters.genre || undefined,
-    sort: filters.sort,
-  };
+  const apiFilters = useMemo(() => buildApiFilters(filters), [filters]);
 
   const catalogQuery = useGetCatalogTracksQuery(apiFilters);
   const genresQuery = useGetGenresQuery();
@@ -125,11 +209,15 @@ export const CatalogPage = () => {
 
     if (filters.q) tags.push(`Поиск: ${filters.q}`);
     if (filters.genre) tags.push(`Жанр: ${filters.genre}`);
+    if (filters.producerName) tags.push(`Продюсер: ${filters.producerName}`);
     if (filters.bpmMin) tags.push(`BPM от ${filters.bpmMin}`);
     if (filters.bpmMax) tags.push(`BPM до ${filters.bpmMax}`);
-    if (filters.key) tags.push(`Key: ${filters.key}`);
+    if (filters.key) tags.push(`Ключ: ${filters.key}`);
+    if (filters.priceMin) tags.push(`Цена от ${filters.priceMin}`);
     if (filters.priceMax) tags.push(`Цена до ${filters.priceMax}`);
-    if (filters.sort !== 'newest') tags.push(`Сортировка: ${filters.sort}`);
+    if (filters.uploadedFrom) tags.push(`С даты: ${filters.uploadedFrom}`);
+    if (filters.uploadedTo) tags.push(`До даты: ${filters.uploadedTo}`);
+    if (filters.sort !== 'newest') tags.push(`Сортировка: ${sortLabelByValue[filters.sort]}`);
 
     return tags;
   }, [filters]);
@@ -140,9 +228,17 @@ export const CatalogPage = () => {
     if (filters.q) next.set('q', filters.q);
     if (filters.genre) next.set('genre', filters.genre);
     if (filters.sort !== 'newest') next.set('sort', filters.sort);
+    if (filters.producerName) next.set('producer', filters.producerName);
+    if (filters.bpmMin) next.set('bpmMin', filters.bpmMin);
+    if (filters.bpmMax) next.set('bpmMax', filters.bpmMax);
+    if (filters.key) next.set('key', filters.key);
+    if (filters.priceMin) next.set('priceMin', filters.priceMin);
+    if (filters.priceMax) next.set('priceMax', filters.priceMax);
+    if (filters.uploadedFrom) next.set('uploadedFrom', filters.uploadedFrom);
+    if (filters.uploadedTo) next.set('uploadedTo', filters.uploadedTo);
 
     setSearchParams(next, { replace: true });
-  }, [filters.genre, filters.q, filters.sort, setSearchParams]);
+  }, [filters, setSearchParams]);
 
   const handleViewModeChange = useCallback((mode: TrackViewMode) => {
     setViewMode(mode);
@@ -158,25 +254,17 @@ export const CatalogPage = () => {
   };
 
   const resetFilters = () => {
-    const next: LocalCatalogFilters = {
-      q: '',
-      genre: '',
-      sort: 'newest',
-      bpmMin: '',
-      bpmMax: '',
-      key: '',
-      priceMax: '',
-    };
-
-    setFilters(next);
-    setDraftFilters(next);
+    setFilters(defaultFilters);
+    setDraftFilters(defaultFilters);
   };
 
   return (
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title'>Каталог треков</h1>
-        <p className='page__subtitle'>Гибкий просмотр с фильтрами, режимами отображения и быстрым просмотром треков.</p>
+        <p className='page__subtitle'>
+          Гибкий просмотр с фильтрами по жанру, BPM, ключу, цене, дате загрузки и имени продюсера.
+        </p>
       </header>
 
       <section className='catalog-toolbar panel'>
@@ -202,15 +290,29 @@ export const CatalogPage = () => {
             }
           />
 
-          <Button type='button' variant='ghost' startIcon={<FiFilter aria-hidden='true' />} onClick={() => setIsFiltersOpen(true)}>
-            Фильтры
-          </Button>
+          <div className='catalog-toolbar__action-row'>
+            <Button
+              type='button'
+              variant='ghost'
+              startIcon={<FiFilter aria-hidden='true' />}
+              onClick={() => setIsFiltersOpen(true)}
+            >
+              Фильтры
+            </Button>
 
-          <Button type='button' variant='ghost' startIcon={<FiRefreshCw aria-hidden='true' />} onClick={resetFilters}>
-            Сбросить
-          </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              startIcon={<FiRefreshCw aria-hidden='true' />}
+              onClick={resetFilters}
+            >
+              Сбросить
+            </Button>
 
-          <Button type='button' onClick={handleApplyFilters}>Применить</Button>
+            <Button type='button' className='catalog-toolbar__apply' onClick={handleApplyFilters}>
+              Применить
+            </Button>
+          </div>
         </div>
 
         <div className='catalog-view-switch' role='group' aria-label='Режим отображения каталога'>
@@ -237,7 +339,9 @@ export const CatalogPage = () => {
         <section className='active-filters panel'>
           <div className='active-filters__list'>
             {activeFilterTags.map((tag) => (
-              <span key={tag} className='track-meta-pill'>{tag}</span>
+              <span key={tag} className='track-meta-pill'>
+                {tag}
+              </span>
             ))}
           </div>
           <span className='page__subtitle'>Найдено: {tracks.length}</span>
@@ -268,10 +372,22 @@ export const CatalogPage = () => {
 
       <Drawer isOpen={isFiltersOpen} onClose={() => setIsFiltersOpen(false)} title='Расширенные фильтры'>
         <div className='grid'>
+          <Input
+            label='Имя продюсера'
+            placeholder='Например: gzdeww'
+            value={draftFilters.producerName}
+            onChange={(event) =>
+              setDraftFilters((prev) => ({ ...prev, producerName: event.target.value }))
+            }
+          />
+
           <Select
             label='Жанр'
             value={draftFilters.genre}
-            options={[{ label: 'Все жанры', value: '' }, ...genreOptions.map((genre) => ({ label: genre, value: genre }))]}
+            options={[
+              { label: 'Все жанры', value: '' },
+              ...genreOptions.map((genre) => ({ label: genre, value: genre })),
+            ]}
             onChange={(event) => setDraftFilters((prev) => ({ ...prev, genre: event.target.value }))}
           />
 
@@ -297,16 +413,47 @@ export const CatalogPage = () => {
             onChange={(event) => setDraftFilters((prev) => ({ ...prev, key: event.target.value }))}
           />
 
-          <Input
-            label='Максимальная цена Basic'
-            type='number'
-            value={draftFilters.priceMax}
-            onChange={(event) => setDraftFilters((prev) => ({ ...prev, priceMax: event.target.value }))}
-          />
+          <div className='catalog-drawer-grid'>
+            <Input
+              label='Цена Basic от'
+              type='number'
+              value={draftFilters.priceMin}
+              onChange={(event) => setDraftFilters((prev) => ({ ...prev, priceMin: event.target.value }))}
+            />
+            <Input
+              label='Цена Basic до'
+              type='number'
+              value={draftFilters.priceMax}
+              onChange={(event) => setDraftFilters((prev) => ({ ...prev, priceMax: event.target.value }))}
+            />
+          </div>
+
+          <div className='catalog-drawer-grid'>
+            <Input
+              label='Дата загрузки от'
+              type='date'
+              value={draftFilters.uploadedFrom}
+              onChange={(event) =>
+                setDraftFilters((prev) => ({ ...prev, uploadedFrom: event.target.value }))
+              }
+            />
+            <Input
+              label='Дата загрузки до'
+              type='date'
+              value={draftFilters.uploadedTo}
+              onChange={(event) =>
+                setDraftFilters((prev) => ({ ...prev, uploadedTo: event.target.value }))
+              }
+            />
+          </div>
 
           <div className='row'>
-            <Button type='button' onClick={handleApplyFilters}>Применить</Button>
-            <Button type='button' variant='ghost' onClick={resetFilters}>Сбросить</Button>
+            <Button type='button' onClick={handleApplyFilters}>
+              Применить
+            </Button>
+            <Button type='button' variant='ghost' onClick={resetFilters}>
+              Сбросить
+            </Button>
           </div>
         </div>
       </Drawer>
@@ -315,4 +462,3 @@ export const CatalogPage = () => {
     </main>
   );
 };
-

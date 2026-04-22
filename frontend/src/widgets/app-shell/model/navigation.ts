@@ -15,12 +15,14 @@ export const publicNavItems: AppNavItem[] = [
 
 export const buyerNavItems: AppNavItem[] = [
   { to: '/profile', label: 'Кабинет', hint: 'Покупки и избранное' },
+  { to: '/messages', label: 'Сообщения', hint: 'Диалоги и поддержка' },
   { to: '/cart', label: 'Корзина', hint: 'Проверка позиций' },
   { to: '/checkout', label: 'Оформление', hint: 'Подтверждение покупки' },
 ];
 
 export const producerNavItems: AppNavItem[] = [
   { to: '/studio', label: 'Студия', hint: 'Сводка и KPI' },
+  { to: '/messages', label: 'Сообщения', hint: 'Связь с покупателями' },
   { to: '/studio/tracks', label: 'Мои треки', hint: 'Управление релизами' },
   { to: '/studio/upload', label: 'Загрузить трек', hint: 'Новый релиз' },
   { to: '/studio/transactions', label: 'Транзакции', hint: 'Продажи и лицензии' },
@@ -28,10 +30,12 @@ export const producerNavItems: AppNavItem[] = [
 ];
 
 export const moderatorNavItems: AppNavItem[] = [
+  { to: '/messages', label: 'Сообщения', hint: 'Внутренняя коммуникация' },
   { to: '/moderation', label: 'Модерация', hint: 'Очередь проверок' },
 ];
 
 export const adminNavItems: AppNavItem[] = [
+  { to: '/messages', label: 'Сообщения', hint: 'Внутренние диалоги' },
   { to: '/moderation', label: 'Модерация', hint: 'Контроль публикаций' },
   { to: '/admin/overview', label: 'Админ-обзор', hint: 'Платформенные метрики' },
 ];

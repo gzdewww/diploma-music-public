@@ -1,19 +1,24 @@
 ﻿import type { MouseEvent } from 'react';
 import {
-  FiBell,
-  FiChevronDown,
-  FiLogOut,
-  FiMenu,
-  FiSearch,
-  FiShoppingCart,
-} from 'react-icons/fi';
+  IoCaretDownSharp as FiChevronDown,
+  IoCart as FiShoppingCart,
+  IoLogOut as FiLogOut,
+  IoMenu as FiMenu,
+  IoNotifications as FiBell,
+  IoSearch as FiSearch,
+} from 'react-icons/io5';
 import { NavLink } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { selectCartCount, selectCartTotal } from '@/entities/cart/model/cart.selectors';
+import { selectUnreadMessagesTotal } from '@/entities/message/model/message.selectors';
+import { selectUnreadNotificationCount } from '@/entities/notification/model/notification.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import type { AppRole } from '@/entities/session/model/session.types';
 import { clearSession } from '@/entities/session/model/session.slice';
+import { selectSessionUserProfile } from '@/entities/user/model/userProfile.selectors';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button/Button';
+import { UserAvatar } from '@/shared/ui/user-avatar/UserAvatar';
 import {
   getHeaderWorkspaceEntry,
   publicNavItems,
@@ -28,13 +33,25 @@ import {
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   cn('app-header__link', isActive && 'app-header__link--active');
 
+const accountRoleLabel: Record<AppRole, string> = {
+  BUYER: 'Покупатель',
+  PRODUCER: 'Продюсер',
+  MODERATOR: 'Модератор',
+  ADMIN: 'Администратор',
+};
+
 export const AppHeader = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectSessionUser);
+  const sessionProfile = useAppSelector(selectSessionUserProfile);
   const cartCount = useAppSelector(selectCartCount);
   const cartTotal = useAppSelector(selectCartTotal);
+  const unreadNotifications = useAppSelector(selectUnreadNotificationCount);
+  const unreadMessages = useAppSelector(selectUnreadMessagesTotal(user?.id ?? ''));
 
   const workspaceEntry = getHeaderWorkspaceEntry(user?.role);
+  const roleLabel = user ? accountRoleLabel[user.role] : '';
+  const identityName = sessionProfile?.displayName ?? user?.displayName ?? '';
 
   const handleDropdownLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
     const details = event.currentTarget.closest('details');
@@ -97,16 +114,39 @@ export const AppHeader = () => {
             type='button'
             variant='ghost'
             iconOnly
-            startIcon={<FiBell aria-hidden='true' />}
+            className='app-header__notify-trigger'
+            startIcon={
+              <span className='app-header__notify-icon-wrap'>
+                <FiBell aria-hidden='true' />
+                {unreadNotifications > 0 ? (
+                  <span className='app-header__notify-badge'>
+                    {Math.min(unreadNotifications, 99)}
+                  </span>
+                ) : null}
+              </span>
+            }
             aria-label='Уведомления'
             onClick={() => dispatch(toggleNotifications())}
           />
 
           {user ? (
             <details className='app-header__dropdown'>
-              <summary className='app-header__dropdown-trigger'>
-                <span>{user.displayName}</span>
-                <FiChevronDown aria-hidden='true' />
+              <summary className='app-header__dropdown-trigger' aria-label='Аккаунт'>
+                <UserAvatar
+                  size='sm'
+                  className='app-header__user-avatar'
+                  displayName={identityName}
+                  avatarUrl={sessionProfile?.avatarUrl ?? user.avatarUrl ?? null}
+                />
+
+                <span className='app-header__dropdown-identity'>
+                  <span className='app-header__dropdown-name' title={identityName}>
+                    {identityName}
+                  </span>
+                  <span className='app-header__dropdown-role'>{roleLabel}</span>
+                </span>
+
+                <FiChevronDown aria-hidden='true' className='app-header__dropdown-chevron' />
               </summary>
 
               <div className='app-header__dropdown-menu'>
@@ -119,6 +159,10 @@ export const AppHeader = () => {
                     {workspaceEntry.label}
                   </NavLink>
                 ) : null}
+
+                <NavLink className={navLinkClassName} to='/messages' onClick={handleDropdownLinkClick}>
+                  Сообщения{unreadMessages > 0 ? ` • ${unreadMessages}` : ''}
+                </NavLink>
 
                 <NavLink
                   className={navLinkClassName}

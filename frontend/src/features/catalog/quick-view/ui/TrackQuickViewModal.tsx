@@ -1,6 +1,7 @@
 ﻿import { useMemo, useState } from 'react';
-import { FiDisc, FiMusic, FiShoppingBag } from 'react-icons/fi';
-import { FaBookmark, FaPauseCircle, FaPlayCircle, FaRegBookmark, FaRegHeart, FaHeart } from 'react-icons/fa';
+import { IoBagHandleSharp as FiShoppingBag, IoMusicalNotesSharp as FiDisc, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
+import { IoBookmark as FaBookmark, IoBookmark as FaRegBookmark, IoHeart as FaHeart, IoHeart as FaRegHeart } from 'react-icons/io5';
+import { PiPauseFill as FaPauseCircle, PiPlayFill as FaPlayCircle } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
@@ -25,7 +26,7 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
   const [license, setLicense] = useState<LicenseType>('BASIC');
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { playTrack, state, togglePlayback } = usePlayerController();
+  const { playTrack, state, togglePlayback } = usePlayerController({ enableLifecycle: false });
 
   const liked = useAppSelector(selectIsTrackLiked(track?.id ?? ''));
   const favorited = useAppSelector(selectIsTrackFavorited(track?.id ?? ''));
@@ -183,3 +184,6 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
     </Modal>
   );
 };
+
+
+

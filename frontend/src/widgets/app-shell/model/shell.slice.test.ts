@@ -25,4 +25,39 @@ describe('shell overlay toggles', () => {
     expect(store.getState().shell.isNotificationsOpen).toBe(true);
     expect(store.getState().shell.isQuickCartOpen).toBe(false);
   });
+
+  it('closes all overlays with one action', () => {
+    const store = configureStore({
+      reducer: {
+        shell: shellSlice.reducer,
+      },
+    });
+
+    store.dispatch(shellSlice.actions.toggleSidebar());
+    store.dispatch(shellSlice.actions.toggleQuickCart());
+    expect(store.getState().shell.isQuickCartOpen).toBe(true);
+
+    store.dispatch(shellSlice.actions.closeAllShellOverlays());
+    expect(store.getState().shell.isSidebarOpen).toBe(false);
+    expect(store.getState().shell.isQuickCartOpen).toBe(false);
+    expect(store.getState().shell.isGlobalSearchOpen).toBe(false);
+    expect(store.getState().shell.isNotificationsOpen).toBe(false);
+  });
+
+  it('keeps mini-player visibility transitions predictable', () => {
+    const store = configureStore({
+      reducer: {
+        shell: shellSlice.reducer,
+      },
+    });
+
+    store.dispatch(shellSlice.actions.hideMiniPlayer());
+    expect(store.getState().shell.miniPlayerMode).toBe('hidden');
+
+    store.dispatch(shellSlice.actions.revealMiniPlayer());
+    expect(store.getState().shell.miniPlayerMode).toBe('collapsed');
+
+    store.dispatch(shellSlice.actions.toggleMiniPlayerCollapsed());
+    expect(store.getState().shell.miniPlayerMode).toBe('expanded');
+  });
 });

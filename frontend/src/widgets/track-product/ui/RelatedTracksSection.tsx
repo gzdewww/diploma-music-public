@@ -1,4 +1,4 @@
-﻿import { FiMusic } from 'react-icons/fi';
+﻿import { IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import type { TrackSummary } from '@/entities/track/model/track.types';
@@ -38,7 +38,7 @@ export const RelatedTracksSection = ({ tracks }: RelatedTracksSectionProps) => {
             </span>
 
             <span className='related-track-card__foot'>
-              <span>{track.genres[0] ?? 'Track'}</span>
+              <span>{track.genres[0] ?? 'Трек'}</span>
               <strong>{track.prices.basic} ток.</strong>
             </span>
           </article>
@@ -47,3 +47,5 @@ export const RelatedTracksSection = ({ tracks }: RelatedTracksSectionProps) => {
     </section>
   );
 };
+
+

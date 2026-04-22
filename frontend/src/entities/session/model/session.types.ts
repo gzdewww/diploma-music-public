@@ -7,6 +7,7 @@ export interface SessionUser {
   role: AppRole;
   isVerified: boolean;
   tokenBalance: number;
+  avatarUrl?: string | null;
 }
 
 export interface SessionState {

@@ -5,8 +5,10 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { lockBodyScroll, unlockBodyScroll } from '@/shared/lib/dom/bodyScrollLock';
 
 interface OverlayProps {
   isOpen: boolean;
@@ -15,10 +17,9 @@ interface OverlayProps {
   children: (panelRef: MutableRefObject<HTMLElement | null>) => ReactNode;
 }
 
-const OVERLAY_BASE_Z_INDEX = 80;
-
-let activeOverlayCount = 0;
 const overlayStack: string[] = [];
+const overlayLayerById = new Map<string, number>();
+let overlayLayerCounter = 0;
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -29,26 +30,22 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-const lockBodyScroll = () => {
-  activeOverlayCount += 1;
-
-  if (activeOverlayCount === 1) {
-    document.body.style.overflow = 'hidden';
-  }
-};
-
-const unlockBodyScroll = () => {
-  activeOverlayCount = Math.max(0, activeOverlayCount - 1);
-
-  if (activeOverlayCount === 0) {
-    document.body.style.removeProperty('overflow');
-  }
-};
-
 const getFocusableElements = (container: HTMLElement) => {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
     (element) => !element.hasAttribute('disabled') && element.tabIndex !== -1,
   );
+};
+
+const allocateLayer = (overlayId: string) => {
+  const existing = overlayLayerById.get(overlayId);
+  if (existing) {
+    return existing;
+  }
+
+  overlayLayerCounter += 1;
+  const next = overlayLayerCounter;
+  overlayLayerById.set(overlayId, next);
+  return next;
 };
 
 const pushOverlay = (overlayId: string) => {
@@ -61,6 +58,12 @@ const popOverlay = (overlayId: string) => {
   if (index >= 0) {
     overlayStack.splice(index, 1);
   }
+
+  overlayLayerById.delete(overlayId);
+
+  if (overlayStack.length === 0) {
+    overlayLayerCounter = 0;
+  }
 };
 
 const isTopOverlay = (overlayId: string) => {
@@ -70,6 +73,7 @@ const isTopOverlay = (overlayId: string) => {
 export const Overlay = ({ isOpen, onClose, backdropLabel, children }: OverlayProps) => {
   const panelRef = useRef<HTMLElement | null>(null);
   const lastActiveElementRef = useRef<HTMLElement | null>(null);
+  const [layerIndex, setLayerIndex] = useState(0);
   const overlayId = useId();
 
   useEffect(() => {
@@ -79,11 +83,13 @@ export const Overlay = ({ isOpen, onClose, backdropLabel, children }: OverlayPro
 
     lockBodyScroll();
     pushOverlay(overlayId);
+    const assignedLayer = allocateLayer(overlayId);
     lastActiveElementRef.current = document.activeElement as HTMLElement | null;
 
     const frame = window.requestAnimationFrame(() => {
-      const panel = panelRef.current;
+      setLayerIndex(assignedLayer);
 
+      const panel = panelRef.current;
       if (!panel) {
         return;
       }
@@ -98,6 +104,7 @@ export const Overlay = ({ isOpen, onClose, backdropLabel, children }: OverlayPro
       popOverlay(overlayId);
       unlockBodyScroll();
       lastActiveElementRef.current?.focus();
+      setLayerIndex(0);
     };
   }, [isOpen, overlayId]);
 
@@ -158,7 +165,7 @@ export const Overlay = ({ isOpen, onClose, backdropLabel, children }: OverlayPro
     return null;
   }
 
-  const zIndex = OVERLAY_BASE_Z_INDEX;
+  const zIndex = `calc(var(--z-overlay) + ${Math.max(0, layerIndex * 2)})`;
 
   return createPortal(
     <div onKeyDown={handlePanelKeyDown}>

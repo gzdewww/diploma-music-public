@@ -1,5 +1,5 @@
 ﻿import { useMemo, useState } from 'react';
-import { FiSearch } from 'react-icons/fi';
+import { IoSearch as FiSearch } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import { Input } from '@/shared/ui/input/Input';
@@ -28,7 +28,7 @@ export const GlobalSearchOverlay = ({ isOpen, onClose }: GlobalSearchOverlayProp
       <div className='grid'>
         <Input
           autoFocus
-          label='Live search'
+          label='Поиск'
           placeholder='Треки, теги, продюсеры'
           hint='Минимум 2 символа.'
           value={query}
@@ -36,7 +36,7 @@ export const GlobalSearchOverlay = ({ isOpen, onClose }: GlobalSearchOverlayProp
         />
 
         {query.trim().length < 2 ? (
-          <p className='page__subtitle'>Введите минимум 2 символа для live search.</p>
+          <p className='page__subtitle'>Введите минимум 2 символа для поиска.</p>
         ) : null}
 
         {resultsQuery.isLoading ? <p className='page__subtitle'>Ищем результаты...</p> : null}
@@ -83,4 +83,6 @@ export const GlobalSearchOverlay = ({ isOpen, onClose }: GlobalSearchOverlayProp
     </Modal>
   );
 };
+
+
 

@@ -10,6 +10,7 @@ interface IconActionButtonProps
   label: string;
   variant?: IconActionVariant;
   tooltipDelayMs?: number;
+  showTooltip?: boolean;
 }
 
 export const IconActionButton = ({
@@ -17,17 +18,26 @@ export const IconActionButton = ({
   label,
   variant = 'ghost',
   tooltipDelayMs,
+  showTooltip = true,
   ...buttonProps
 }: IconActionButtonProps) => {
+  const button = (
+    <Button
+      {...buttonProps}
+      variant={variant}
+      iconOnly
+      startIcon={icon}
+      aria-label={label}
+    />
+  );
+
+  if (!showTooltip) {
+    return button;
+  }
+
   return (
     <Tooltip content={label} delayMs={tooltipDelayMs}>
-      <Button
-        {...buttonProps}
-        variant={variant}
-        iconOnly
-        startIcon={icon}
-        aria-label={label}
-      />
+      {button}
     </Tooltip>
   );
 };

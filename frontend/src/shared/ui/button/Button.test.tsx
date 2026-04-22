@@ -12,7 +12,7 @@ describe('Button', () => {
     expect(button).toHaveClass('button--primary');
   });
 
-  it('uses design tokens for primary background', () => {
-    expect(formsCss).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--primary-accent\)/s);
+  it('uses dynamic design tokens for primary background', () => {
+    expect(formsCss).toMatch(/\.button--primary\s*\{[^}]*background:[^}]*--dynamic-rgb/s);
   });
 });
