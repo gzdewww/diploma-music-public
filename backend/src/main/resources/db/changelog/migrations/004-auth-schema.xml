@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="004-auth-schema" author="codex">
+        <sql><![CDATA[
+            create table if not exists auth_users (
+              id uuid primary key,
+              email varchar(255) not null unique,
+              display_name varchar(120) not null,
+              role varchar(24) not null,
+              auth_provider varchar(24) not null,
+              provider_user_id varchar(255),
+              password_hash varchar(255),
+              is_verified boolean not null default false,
+              created_at timestamptz not null,
+              updated_at timestamptz not null,
+              constraint auth_users_password_or_provider check (
+                password_hash is not null or provider_user_id is not null
+              )
+            );
+
+            create unique index if not exists idx_auth_users_provider
+              on auth_users(auth_provider, provider_user_id)
+              where provider_user_id is not null;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

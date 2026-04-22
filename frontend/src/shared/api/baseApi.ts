@@ -5,11 +5,12 @@ export const baseApi = createApi({
   reducerPath: 'baseApi',
   baseQuery: fetchBaseQuery({
     baseUrl: env.apiBaseUrl,
+    credentials: 'include',
     prepareHeaders: (headers) => {
       headers.set('Accept', 'application/json');
       return headers;
     },
   }),
-  tagTypes: ['User', 'Role', 'Genre', 'Track', 'Profile', 'Order', 'License', 'Transaction', 'Payout', 'Report', 'Notification', 'Subscription', 'Comment'],
+  tagTypes: ['User', 'Role', 'Genre', 'Track', 'Profile', 'Order', 'License', 'Transaction', 'Payout', 'Report', 'Notification', 'Subscription', 'Comment', 'Session'],
   endpoints: () => ({}),
 });

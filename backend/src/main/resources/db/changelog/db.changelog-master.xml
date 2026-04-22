@@ -7,4 +7,5 @@
     <include file="db/changelog/migrations/001-initial-marketplace-schema.xml"/>
     <include file="db/changelog/migrations/002-social-chat-schema.xml"/>
     <include file="db/changelog/migrations/003-moderation-admin-audit-schema.xml"/>
+    <include file="db/changelog/migrations/004-auth-schema.xml"/>
 </databaseChangeLog>
