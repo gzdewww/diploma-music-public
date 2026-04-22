@@ -2,7 +2,7 @@
 import { IoBarChart as FiBarChart2, IoCash as FiDollarSign, IoTrendingUp as FiTrendingUp } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '@/app/providers/store/hooks';
-import { selectGrossRevenueByProducer, selectRevenueByProducer } from '@/entities/order/model/order.selectors';
+import { useGetPayoutSnapshotQuery } from '@/entities/payout/api/payouts.api';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import { getProducerProfilePath } from '@/shared/lib/marketplaceLinks';
@@ -12,9 +12,12 @@ import { LoadingState } from '@/shared/ui/states/LoadingState';
 export const StudioDashboardPage = () => {
   const user = useAppSelector(selectSessionUser);
   const producerName = user?.displayName ?? '';
+  const producerId = user?.id ?? '';
   const tracksQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 100, sort: 'popular' });
-  const grossRevenue = useAppSelector(selectGrossRevenueByProducer(producerName));
-  const creditedRevenue = useAppSelector(selectRevenueByProducer(producerName));
+  const { data: snapshot } = useGetPayoutSnapshotQuery(producerId, { skip: !producerId });
+
+  const creditedRevenue = snapshot?.creditedRevenue ?? 0;
+  const grossRevenue = snapshot?.creditedRevenue ?? 0;
 
   const myTracks = useMemo(
     () =>

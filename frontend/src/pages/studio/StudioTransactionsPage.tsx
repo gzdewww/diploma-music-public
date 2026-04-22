@@ -1,10 +1,7 @@
 ﻿import { useMemo } from 'react';
 import { useAppSelector } from '@/app/providers/store/hooks';
-import {
-  selectLicensesByProducer,
-  selectPayoutRequestsByProducer,
-  selectProducerTransactions,
-} from '@/entities/order/model/order.selectors';
+import { useGetPayoutsQuery } from '@/entities/payout/api/payouts.api';
+import { useGetTransactionsQuery } from '@/entities/transaction/api/transactions.api';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 
@@ -18,37 +15,29 @@ type TimelineEntry = {
 
 export const StudioTransactionsPage = () => {
   const user = useAppSelector(selectSessionUser);
-  const producerDisplayName = user?.displayName ?? '';
-  const producerLicenses = useAppSelector(selectLicensesByProducer(producerDisplayName));
-  const producerTransactions = useAppSelector(selectProducerTransactions(producerDisplayName));
-  const payoutRequests = useAppSelector(selectPayoutRequestsByProducer(user?.id ?? ''));
+  const producerId = user?.id ?? '';
+
+  const { data: producerTransactions = [] } = useGetTransactionsQuery(producerId, { skip: !producerId });
+  const { data: payoutRequests = [] } = useGetPayoutsQuery(producerId, { skip: !producerId });
 
   const timeline = useMemo<TimelineEntry[]>(() => {
     return producerTransactions
-      .filter((transaction) => transaction.type === 'SALE' || transaction.type === 'PAYOUT_REQUEST')
+      .filter((transaction) => transaction.type === 'CHECKOUT_CREDIT' || transaction.type === 'PAYOUT_REQUEST')
       .map((transaction) => ({
         id: transaction.id,
         createdAt: transaction.createdAt,
-        title: transaction.type === 'SALE' ? 'License sale' : 'Payout request',
+        title: transaction.type === 'CHECKOUT_CREDIT' ? 'License sale' : 'Payout request',
         description: transaction.note,
         amountLabel: `${transaction.direction === 'DEBIT' ? '-' : '+'}${transaction.amount} tokens`,
       }))
       .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   }, [producerTransactions]);
 
-  const latestLicenses = useMemo(
-    () =>
-      [...producerLicenses]
-        .sort((a, b) => +new Date(b.issuedAt) - +new Date(a.issuedAt))
-        .slice(0, 24),
-    [producerLicenses],
-  );
-
   return (
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title'>Producer transactions</h1>
-        <p className='page__subtitle'>Financial timeline plus issued licenses. Revenue is based on transaction records.</p>
+        <p className='page__subtitle'>Financial timeline is loaded from server-side ledger transactions.</p>
       </header>
 
       {timeline.length === 0 ? (
@@ -72,26 +61,6 @@ export const StudioTransactionsPage = () => {
           ))}
         </section>
       ) : null}
-
-      <section className='panel grid'>
-        <h2 className='page-section__title'>Issued licenses</h2>
-        {latestLicenses.length === 0 ? (
-          <p className='page__subtitle'>No licenses yet.</p>
-        ) : (
-          latestLicenses.map((license) => (
-            <article key={license.id} className='row row--between'>
-              <div>
-                <strong>{license.trackTitle}</strong>
-                <div className='page__subtitle'>
-                  {license.license} • buyer: {license.buyerDisplayName}
-                </div>
-                <small className='page__subtitle'>{new Date(license.issuedAt).toLocaleString('ru-RU')}</small>
-              </div>
-              <strong>{license.price} tokens</strong>
-            </article>
-          ))
-        )}
-      </section>
 
       {payoutRequests.length > 0 ? (
         <section className='panel grid'>

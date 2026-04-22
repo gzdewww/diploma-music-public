@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="005-finance-ledger-schema" author="codex">
+        <sql><![CDATA[
+            create table if not exists ledger_transactions (
+              id varchar(64) primary key,
+              user_id varchar(64) not null,
+              type varchar(40) not null,
+              direction varchar(16) not null,
+              amount numeric(12,2) not null,
+              status varchar(32) not null,
+              note varchar(500),
+              related_order_id varchar(64),
+              created_at timestamptz not null
+            );
+
+            create index if not exists idx_ledger_transactions_user_created_at
+              on ledger_transactions (user_id, created_at desc);
+
+            create table if not exists purchase_orders (
+              id varchar(64) primary key,
+              buyer_id varchar(64) not null,
+              total numeric(12,2) not null,
+              status varchar(32) not null,
+              created_at timestamptz not null
+            );
+
+            create index if not exists idx_purchase_orders_buyer_created_at
+              on purchase_orders (buyer_id, created_at desc);
+
+            create table if not exists producer_balance_snapshots (
+              producer_id varchar(64) primary key,
+              credited_revenue numeric(12,2) not null,
+              pending_payout numeric(12,2) not null,
+              available_payout numeric(12,2) not null,
+              updated_at timestamptz not null
+            );
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>
