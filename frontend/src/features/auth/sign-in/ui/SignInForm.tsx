@@ -78,7 +78,8 @@ export const SignInForm = () => {
 
   const handleOAuthClick = async (provider: 'google' | 'vk') => {
     const response = await requestOAuth(provider).unwrap();
-    window.location.href = response;
+    const authorizationUrl = new URL(response, env.apiBaseUrl).toString();
+    window.location.assign(authorizationUrl);
   };
 
   return (
