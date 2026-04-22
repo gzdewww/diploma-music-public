@@ -8,5 +8,5 @@
     <include file="db/changelog/migrations/002-social-chat-schema.xml"/>
     <include file="db/changelog/migrations/003-moderation-admin-audit-schema.xml"/>
     <include file="db/changelog/migrations/004-auth-schema.xml"/>
-    <include file="db/changelog/migrations/005-finance-ledger-schema.xml"/>
+    <include file="db/changelog/migrations/005-license-record-assets.xml"/>
 </databaseChangeLog>

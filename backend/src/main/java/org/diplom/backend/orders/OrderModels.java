@@ -9,8 +9,8 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 @Entity
-@Table(name = "purchase_orders")
-class PurchaseOrderEntity {
+@Table(name = "orders")
+class OrderEntity {
     @Id public String id;
     public String buyerId;
     public BigDecimal total;
@@ -22,6 +22,14 @@ interface PurchaseOrderRepository extends JpaRepository<PurchaseOrderEntity, Str
     List<PurchaseOrderEntity> findByBuyerIdOrderByCreatedAtDesc(String buyerId);
 }
 
-record CheckoutProducerCredit(String producerId, BigDecimal amount, String note) {}
-record CheckoutRequest(String buyerId, BigDecimal total, List<CheckoutProducerCredit> producerCredits) {}
-record PurchaseOrderDto(String id, String buyerId, BigDecimal total, String createdAt, String status) {}
+record CheckoutItemRequest(
+    String trackId,
+    String trackTitle,
+    String producerDisplayName,
+    String licenseType,
+    BigDecimal price,
+    List<String> rights
+) {}
+
+record CheckoutRequest(String buyerId, String buyerDisplayName, BigDecimal total, List<CheckoutItemRequest> items) {}
+record OrderDto(String id, String buyerId, BigDecimal total, String createdAt, String status) {}
