@@ -78,7 +78,7 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout() {
         SecurityContextHolder.clearContext();
-        ResponseEntity.BodyBuilder response = ResponseEntity.noContent();
+        ResponseEntity.HeadersBuilder<?> response = ResponseEntity.noContent();
         return response.header("Set-Cookie", AuthTokenFilter.AUTH_COOKIE_NAME + "=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax").build();
     }
 
