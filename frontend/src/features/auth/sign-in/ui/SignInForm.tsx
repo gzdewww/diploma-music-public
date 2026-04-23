@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@/app/providers/store/hooks';
 import { getRoleDestination } from '@/app/providers/router/roleDestinations';
 import {
@@ -107,6 +107,10 @@ export const SignInForm = () => {
         <Button type='submit' disabled={formState.isSubmitting || isLocalLoginLoading}>
           {formState.isSubmitting || isLocalLoginLoading ? 'Вход...' : 'Войти'}
         </Button>
+
+        <p className='page__subtitle'>
+          Нет аккаунта? <Link to='/register'>Зарегистрироваться</Link>
+        </p>
 
         {!isMockMode ? (
           <div className='row'>
