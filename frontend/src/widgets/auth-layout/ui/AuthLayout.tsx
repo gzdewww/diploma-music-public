@@ -3,6 +3,13 @@ import type { PropsWithChildren } from 'react';
 export const AuthLayout = ({ children }: PropsWithChildren) => {
   return (
     <main className='auth-layout page'>
+      <div className='auth-scene' aria-hidden='true'>
+        <span className='auth-scene__blob auth-scene__blob--one' />
+        <span className='auth-scene__blob auth-scene__blob--two' />
+        <span className='auth-scene__blob auth-scene__blob--three' />
+        <span className='auth-scene__noise' />
+      </div>
+
       <section className='auth-layout__value panel'>
         <p className='auth-layout__eyebrow'>Diploma Music</p>
         <h1 className='page__title page__title--compact'>Платформа для продажи и лицензирования битов</h1>
