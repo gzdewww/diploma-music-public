@@ -25,7 +25,7 @@ public class UserRepositoryImpl implements UserRepository {
     public Optional<User> findById(Long id) {
         TypedQuery<User> query = entityManager.createQuery("SELECT u FROM User u JOIN FETCH u.role WHERE u.id = :id", User.class);
         query.setParameter("id", id);
-        return Optional.ofNullable(query.getSingleResultOrNull());
+        return query.getResultList().stream().findFirst();
     }
 
     @Override

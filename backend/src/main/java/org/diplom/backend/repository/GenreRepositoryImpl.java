@@ -25,7 +25,7 @@ public class GenreRepositoryImpl implements GenreRepository {
     public Optional<Genre> findById(Long id) {
         TypedQuery<Genre> query = entityManager.createQuery("SELECT g FROM Genre g WHERE g.id = :id", Genre.class);
         query.setParameter("id", id);
-        return Optional.ofNullable(query.getSingleResultOrNull());
+        return query.getResultList().stream().findFirst();
     }
 
     @Override
