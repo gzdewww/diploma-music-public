@@ -25,7 +25,7 @@ public class RoleRepositoryImpl implements RoleRepository {
     public Optional<Role> findById(Long id) {
         TypedQuery<Role> query = entityManager.createQuery("SELECT r FROM Role r WHERE r.id = :id", Role.class);
         query.setParameter("id", id);
-        return Optional.ofNullable(query.getSingleResultOrNull());
+        return query.getResultList().stream().findFirst();
     }
 
     @Override

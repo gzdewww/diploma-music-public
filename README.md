@@ -12,6 +12,15 @@ Mock-ветки в UI и session API активируются только пр�
 
 Пример production-конфига находится в `frontend/.env.production.example`.
 
+## Backend compatibility matrix
+
+| Boot version | Java version | Maven wrapper |
+| --- | --- | --- |
+| Spring Boot 3.3.6 | Java 17 (LTS) | Apache Maven 3.9.12 (`backend/.mvn/wrapper/maven-wrapper.properties`) |
+
+> Backend Docker image is synchronized with this matrix and uses Temurin 17 for both build and runtime (`backend/Dockerfile`).
+
+
 
 <details>
 <summary><strong>1. Аутентификация и авторизация (Auth)</strong></summary>
