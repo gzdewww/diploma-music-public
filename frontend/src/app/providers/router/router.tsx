@@ -28,6 +28,10 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
+    path: '/register',
+    element: <LoginPage />,
+  },
+  {
     path: '/',
     element: <AppShell />,
     children: [
