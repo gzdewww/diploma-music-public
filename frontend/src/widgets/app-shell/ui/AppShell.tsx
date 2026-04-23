@@ -28,18 +28,25 @@ import { GlobalSearchOverlay } from '@/widgets/app-shell/ui/GlobalSearchOverlay'
 import { MiniPlayer } from '@/widgets/app-shell/ui/MiniPlayer';
 import { NotificationsPanel } from '@/widgets/app-shell/ui/NotificationsPanel';
 import { QuickCartPanel } from '@/widgets/app-shell/ui/QuickCartPanel';
-
-type AmbientMode = 'media' | 'general' | 'utility';
+import { GlobalAmbientLayer, type AmbientRenderProfile } from '@/widgets/ambient/ui/GlobalAmbientLayer';
 
 const isMediaPath = (pathname: string) => {
   return /^\/(tracks|albums|playlists)(\/|$)/.test(pathname);
+};
+
+const isTrackPath = (pathname: string) => {
+  return /^\/tracks\/[^/]+$/.test(pathname);
 };
 
 const isUtilityPath = (pathname: string) => {
   return /^\/(checkout|studio|moderation|admin)(\/|$)/.test(pathname);
 };
 
-const resolveAmbientMode = (pathname: string): AmbientMode => {
+const resolveAmbientMode = (pathname: string): AmbientRenderProfile => {
+  if (isTrackPath(pathname)) {
+    return 'track';
+  }
+
   if (isMediaPath(pathname)) {
     return 'media';
   }
@@ -190,6 +197,11 @@ export const AppShell = () => {
       data-player-mode={miniPlayerMode}
     >
       <AppHeader />
+      <GlobalAmbientLayer
+        profile={ambientMode}
+        accentRgb={appPalette.accentRgb}
+        softRgb={appPalette.softRgb}
+      />
 
       <div className='shell-grid'>
         <AppSidebar isOpen={isSidebarOpen} onClose={() => dispatch(closeSidebar())} />

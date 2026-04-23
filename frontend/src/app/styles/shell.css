@@ -1727,3 +1727,35 @@ button.app-sidebar__metric-link {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, black 28%, transparent);
 }
+
+.global-ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.global-ambient-layer__renderer {
+  pointer-events: none;
+}
+
+.global-ambient-layer--utility .page-audio-ambient {
+  opacity: 0.35;
+}
+
+.global-ambient-layer--general .page-audio-ambient {
+  opacity: 0.58;
+}
+
+.global-ambient-layer--media .page-audio-ambient {
+  opacity: 0.82;
+}
+
+.global-ambient-layer--track .page-audio-ambient {
+  opacity: 1;
+}
+
+.shell-main {
+  position: relative;
+  z-index: 1;
+}

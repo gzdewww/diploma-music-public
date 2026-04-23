@@ -13,6 +13,7 @@ import { subscriptionSlice } from '@/entities/subscription/model/subscription.sl
 import { userProfileSlice } from '@/entities/user/model/userProfile.slice';
 import { loadState, saveState } from '@/shared/lib/storage';
 import { shellSlice } from '@/widgets/app-shell/model/shell.slice';
+import { ambientSlice } from '@/widgets/ambient/model/ambient.slice';
 
 const rootReducer = combineReducers({
   [baseApi.reducerPath]: baseApi.reducer,
@@ -20,6 +21,7 @@ const rootReducer = combineReducers({
   cart: cartSlice.reducer,
   player: playerSlice.reducer,
   shell: shellSlice.reducer,
+  ambient: ambientSlice.reducer,
   engagement: engagementSlice.reducer,
   messaging: messageSlice.reducer,
   moderation: moderationSlice.reducer,
