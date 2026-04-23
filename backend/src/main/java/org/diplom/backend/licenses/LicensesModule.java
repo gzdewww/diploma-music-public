@@ -1,5 +1,6 @@
 package org.diplom.backend.licenses;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -40,16 +41,26 @@ import org.springframework.web.bind.annotation.*;
 @Table(name = "licenses")
 class LicenseEntity {
     @Id public String id;
+    @Column(name = "order_id")
     public String orderId;
+    @Column(name = "buyer_id")
     public String buyerId;
+    @Column(name = "track_id")
     public String trackId;
+    @Column(name = "license_type")
     public String licenseType;
     public BigDecimal price;
+    @Column(name = "issued_at")
     public OffsetDateTime issuedAt;
+    @Column(name = "buyer_display_name")
     public String buyerDisplayName;
+    @Column(name = "producer_display_name")
     public String producerDisplayName;
+    @Column(name = "track_title")
     public String trackTitle;
+    @Column(name = "rights_text")
     public String rightsText;
+    @Column(name = "document_key")
     public String documentKey;
 }
 

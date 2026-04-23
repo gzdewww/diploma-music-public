@@ -23,7 +23,6 @@ public class TracksController {
     }
 
     @GetMapping("/catalog")
-    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
     public ApiResponse<TrackDtos.CatalogPage> catalog(
         @RequestParam(required = false) Integer page,
         @RequestParam(required = false) Integer pageSize,
@@ -61,7 +60,6 @@ public class TracksController {
     }
 
     @GetMapping("/{trackId}")
-    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
     public ApiResponse<TrackDtos.TrackSummary> byId(@PathVariable String trackId) {
         return new ApiResponse<>(tracksService.getById(trackId));
     }

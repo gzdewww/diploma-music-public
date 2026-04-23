@@ -1,5 +1,6 @@
 package org.diplom.backend.dashboard;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -39,6 +40,7 @@ class DashboardTrackEntity {
     @Id
     public String id;
     public String title;
+    @Column(name = "producer_id")
     public String producerId;
 }
 
@@ -47,8 +49,10 @@ class DashboardTrackEntity {
 class DashboardLicenseEntity {
     @Id
     public String id;
+    @Column(name = "track_id")
     public String trackId;
     public BigDecimal price;
+    @Column(name = "issued_at")
     public OffsetDateTime issuedAt;
 }
 

@@ -20,7 +20,6 @@ public class CatalogController {
     }
 
     @GetMapping("/search")
-    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
     public ApiResponse<?> search(@RequestParam(required = false) String q) {
         return new ApiResponse<>(tracksService.getCatalog(
             null, null, q, null, null, null, null, null, null, null, null, null, null, null
