@@ -21,6 +21,12 @@ interface LocalLoginRequest {
   password: string;
 }
 
+interface RegisterRequest {
+  email: string;
+  password: string;
+  displayName: string;
+}
+
 export const sessionApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     fetchSession: builder.query<SessionUser | null, void>({
@@ -44,6 +50,25 @@ export const sessionApi = baseApi.injectEndpoints({
       },
       providesTags: ['Session'],
     }),
+
+    register: builder.mutation<void, RegisterRequest>({
+      async queryFn(arg, _api, _extra, fetchWithBQ) {
+        const result = await fetchWithBQ({
+          url: '/api/auth/register',
+          method: 'POST',
+          credentials: 'include',
+          body: arg,
+        });
+
+        if (result.error) {
+          return { error: result.error as FetchBaseQueryError };
+        }
+
+        return { data: undefined };
+      },
+      invalidatesTags: ['Session'],
+    }),
+
     localLogin: builder.mutation<SessionUser, LocalLoginRequest>({
       async queryFn(arg, api, _extra, fetchWithBQ) {
         const result = await fetchWithBQ({
@@ -87,6 +112,7 @@ export const sessionApi = baseApi.injectEndpoints({
 
 export const {
   useFetchSessionQuery,
+  useRegisterMutation,
   useLocalLoginMutation,
   useLazyBeginOAuthLoginQuery,
   useLogoutMutation,

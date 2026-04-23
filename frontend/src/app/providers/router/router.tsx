@@ -2,6 +2,7 @@
 import { RoleLandingRedirect } from '@/app/providers/router/RoleLandingRedirect';
 import { RouteGuard } from '@/app/providers/router/RouteGuard';
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
 import { AlbumPage } from '@/pages/album/AlbumPage';
 import { CartPage } from '@/pages/cart/CartPage';
@@ -26,6 +27,10 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/register',
+    element: <RegisterPage />,
   },
   {
     path: '/',
