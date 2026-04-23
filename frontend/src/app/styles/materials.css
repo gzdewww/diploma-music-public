@@ -1,10 +1,17 @@
-﻿/*
+/*
   Material Recovery Layer
   Goal: keep rich ambient backgrounds, restore dense premium content blocks.
 
   A. True Glass      -> floating overlays only
   B. Translucent     -> shell chrome only
   C. Solid/NearSolid -> content/data layer
+
+  Rules:
+  - Glass (A) only for floating UI: dropdowns, modals, drawers, tooltips.
+  - Shell chrome (B) may use soft translucency; avoid using it for data-dense blocks.
+  - Content surfaces (C) must stay solid/translucent without blur to preserve readability.
+  - Do not add global late overrides with !important for background/backdrop-filter;
+    update the relevant A/B/C layer definition instead.
 */
 
 :root,
@@ -85,6 +92,7 @@
 .drawer-panel--glass,
 .cover-viewer-panel,
 .tooltip__bubble {
+  position: relative;
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--glass-radius-lg);
@@ -174,6 +182,7 @@
 .discovery-hero,
 .profile-hero,
 .drawer-panel:not(.drawer-panel--glass) {
+  position: relative;
   isolation: isolate;
   overflow: hidden;
   border: 0.0625rem solid color-mix(in srgb, var(--translucent-border) 58%, rgb(206 173 121 / 0.26) 42%);
@@ -258,6 +267,8 @@
 /* Sidebar: dense anchor surface, especially against track ambient */
 .app-layout .app-sidebar__surface,
 .app-layout--mode-media .app-sidebar__surface {
+  overflow: hidden;
+  border-radius: var(--glass-radius-lg);
   border-color: color-mix(in srgb, var(--color-border) 78%, black 22%);
   background:
     linear-gradient(
@@ -489,237 +500,4 @@
   box-shadow:
     0 0.5rem 1rem -0.75rem rgb(0 0 0 / 0.38),
     inset 0 0.0625rem 0 rgb(255 255 255 / 0.08);
-}
-
-/* --- Neutral translucent material pass (no cheap gradients) --- */
-:root,
-[data-theme='dark'] {
-  --neutral-surface-rgb: 12 13 16;
-  --neutral-surface-alpha: 0.66;
-  --neutral-surface-strong-alpha: 0.74;
-}
-
-:where(
-  .app-header,
-  .mini-player,
-  .mini-player-dock,
-  .catalog-toolbar,
-  .discovery-hero,
-  .profile-hero,
-  .app-header__dropdown-trigger,
-  .app-sidebar__surface,
-  .app-sidebar__profile,
-  .app-sidebar__metric-link,
-  .app-sidebar__profile-balance,
-  .app-sidebar__link,
-  .app-sidebar__quick-action,
-  .panel,
-  .license-card,
-  .license-explain,
-  .comments-section__composer,
-  .comment-item,
-  .track-showcase,
-  .track-row,
-  .track-table,
-  .track-table__row,
-  .profile-block,
-  .profile-summary-card,
-  .profile-transaction,
-  .profile-account-list li,
-  .purchased-content__item,
-  .quick-cart__item,
-  .quick-cart__meta,
-  .search-result,
-  .purchase-panel,
-  .related-track-card,
-  .track-metadata__fact
-) {
-  background: rgb(var(--neutral-surface-rgb) / var(--neutral-surface-strong-alpha)) !important;
-  backdrop-filter: blur(var(--translucent-blur)) saturate(126%);
-  -webkit-backdrop-filter: blur(var(--translucent-blur)) saturate(126%);
-  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 48%, var(--color-border)) !important;
-}
-
-:where(.app-header, .mini-player, .mini-player-dock) {
-  background: rgb(var(--neutral-surface-rgb) / var(--neutral-surface-alpha)) !important;
-  box-shadow: 0 0.95rem 1.9rem -1.05rem rgb(0 0 0 / 0.44);
-}
-
-.track-page :where(
-  .panel,
-  .license-card,
-  .license-explain,
-  .comments-section__composer,
-  .comment-item,
-  .related-track-card,
-  .purchase-panel,
-  .track-metadata__fact
-) {
-  border-color: color-mix(in srgb, var(--track-border) 72%, var(--color-border-soft)) !important;
-}
-
-/* Player controls: uniform translucent chips + readable play icon */
-.mini-player :where(.mini-player__transport, .mini-player__modes) .button--icon-only,
-.mini-player-dock__actions .button--icon-only {
-  background: rgb(var(--neutral-surface-rgb) / 0.58) !important;
-  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 56%, var(--color-border)) !important;
-}
-
-.mini-player :where(.mini-player__transport, .mini-player__modes) .button--icon-only:hover:not(:disabled),
-.mini-player-dock__actions .button--icon-only:hover:not(:disabled) {
-  background: rgb(var(--neutral-surface-rgb) / 0.68) !important;
-  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 66%, var(--color-border-soft)) !important;
-}
-
-.mini-player .mini-player__play-toggle {
-  background: color-mix(in srgb, rgb(var(--dynamic-rgb)) 22%, rgb(var(--neutral-surface-rgb) / 0.62)) !important;
-  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 72%, var(--color-border-soft)) !important;
-}
-
-.mini-player .mini-player__play-toggle .button__icon,
-.mini-player-dock__actions .mini-player__play-toggle .button__icon {
-  color: var(--color-text-primary) !important;
-}
-
-/* Ensure like/favorite active states read from current palette */
-.track-page .track-scene__actions :is(.button--toggle-like, .button--toggle-favorite).is-active {
-  border-color: color-mix(in srgb, var(--track-accent) 62%, var(--track-border)) !important;
-  background: color-mix(in srgb, var(--track-interactive-active) 62%, rgb(var(--neutral-surface-rgb) / 0.66)) !important;
-  color: var(--track-accent-strong) !important;
-}
-
-/* --- Continuation fix: smooth palette, unclipped overlays, timeline alignment --- */
-:root,
-[data-theme='dark'] {
-  --material-motion-fast: 340ms;
-  --material-motion-base: 540ms;
-}
-
-.app-layout::before,
-.app-layout::after {
-  transition:
-    background var(--material-motion-base) var(--easing-standard),
-    opacity var(--material-motion-base) var(--easing-standard);
-}
-
-.app-header,
-.mini-player,
-.mini-player-dock,
-.app-header__actions,
-.app-header__dropdown,
-.mini-player__main,
-.mini-player__top,
-.mini-player__modes {
-  overflow: visible !important;
-}
-
-.mini-player__layout {
-  grid-template-columns: clamp(5.125rem, 10vw, 6.75rem) minmax(0, 1fr) !important;
-}
-
-.mini-player__timeline-row .mini-player__time {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* cover-viewer must stay 1:1 as all covers */
-.cover-viewer-panel__image {
-  inline-size: min(100%, 38rem) !important;
-  aspect-ratio: 1 !important;
-  object-fit: cover !important;
-  max-block-size: none !important;
-}
-
-/* keep volume popover above all local player layers */
-.volume-popover__panel {
-  z-index: calc(var(--z-mini-player) + 2);
-}
-
-@media (max-width: 64rem) {
-  .mini-player__layout {
-    grid-template-columns: 3.875rem minmax(0, 1fr) !important;
-  }
-}
-
-@media (max-width: 48rem) {
-  .mini-player__layout {
-    grid-template-columns: 3.375rem minmax(0, 1fr) !important;
-  }
-}
-
-/* --- Final pass: CSS-driven palette handoff + tooltip cleanup --- */
-:root,
-[data-theme='dark'] {
-  --material-motion-fast: var(--palette-transition-fast);
-  --material-motion-base: var(--palette-transition-base);
-  --material-easing: var(--palette-transition-easing);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root,
-  [data-theme='dark'] {
-    --material-motion-fast: 0ms;
-    --material-motion-base: 0ms;
-  }
-}
-
-.app-layout::before,
-.app-layout::after {
-  transition:
-    background var(--palette-transition-base) var(--palette-transition-easing),
-    opacity var(--palette-transition-base) var(--palette-transition-easing);
-}
-
-.app-layout :is(
-  .app-header,
-  .app-sidebar__surface,
-  .mini-player,
-  .mini-player-dock,
-  .panel,
-  .track-showcase,
-  .track-row,
-  .track-table,
-  .license-card,
-  .comment-item,
-  .track-meta-pill,
-  .badge,
-  .quick-cart__item,
-  .quick-cart__meta,
-  .search-result,
-  .profile-block,
-  .profile-summary-card,
-  .profile-transaction,
-  .profile-account-list li,
-  .button--primary,
-  .button--secondary,
-  .button--ghost,
-  .button--danger,
-  .app-header__dropdown-trigger,
-  .app-header__link,
-  .app-sidebar__link,
-  .app-sidebar__metric-link,
-  .app-sidebar__quick-action
-) {
-  transition:
-    background var(--palette-transition-base) var(--palette-transition-easing),
-    border-color var(--palette-transition-base) var(--palette-transition-easing),
-    color var(--palette-transition-fast) var(--palette-transition-easing),
-    box-shadow var(--palette-transition-base) var(--palette-transition-easing);
-}
-
-.tooltip__bubble {
-  border-radius: var(--radius-md);
-  border: 0.0625rem solid color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 56%, var(--color-border-soft));
-  background: rgb(12 13 16 / 0.68) !important;
-  color: var(--color-tooltip-text);
-  box-shadow: 0 0.8rem 1.8rem -1rem rgb(0 0 0 / 0.58);
-  backdrop-filter: blur(0.9rem) saturate(130%);
-  -webkit-backdrop-filter: blur(0.9rem) saturate(130%);
-}
-
-.tooltip__bubble::before,
-.tooltip__bubble::after {
-  content: none !important;
-  display: none !important;
-  background: none !important;
 }
