@@ -1,6 +1,12 @@
 ﻿import { useEffect, useMemo, useRef } from 'react';
 import { audioEngine } from '@/entities/player/lib/audioEngine';
 import { cn } from '@/shared/lib/cn';
+import {
+  ambientPerformanceConfig,
+  resolveAmbientQualityTier,
+  type AmbientQualityTier,
+} from '@/widgets/ambient/model/ambient.performance';
+import { useAmbientFpsInstrumentation } from '@/widgets/ambient/model/useAmbientFpsInstrumentation';
 
 interface PageAudioAmbientProps {
   isPlaying: boolean;
@@ -49,13 +55,8 @@ interface LayerRuntime {
   profile: LayerProfile;
 }
 
-const SAMPLE_COUNT = 72;
-const SPECTRUM_BARS = 56;
-const MAX_DEVICE_PIXEL_RATIO = 1.5;
-const ACTIVE_FPS = 120;
-const IDLE_FPS = 36;
-const HIDDEN_FPS = 12;
 const BACKGROUND_TONE: [number, number, number] = [15, 15, 16];
+const AMBIENT_FPS_METER_ENABLED = import.meta.env.DEV;
 
 const MESH_ANCHORS: MeshAnchor[] = [
   {
@@ -170,6 +171,43 @@ const BLOOM_POINTS: Array<{ x: number; y: number; spread: number; weight: number
   { x: 0.54, y: 0.3, spread: 0.24, weight: 1.24, tone: 'blend', phase: 1.9 },
   { x: 0.84, y: 0.25, spread: 0.18, weight: 0.96, tone: 'soft', phase: 3.2 },
 ];
+
+const TIER_CONFIG: Record<
+  AmbientQualityTier,
+  {
+    sampleCount: number;
+    spectrumBars: number;
+    shadowBlurScale: number;
+    anchorCount: number;
+    bloomCount: number;
+    layers: LayerProfile['key'][];
+  }
+> = {
+  high: {
+    sampleCount: 72,
+    spectrumBars: 56,
+    shadowBlurScale: 1,
+    anchorCount: MESH_ANCHORS.length,
+    bloomCount: BLOOM_POINTS.length,
+    layers: ['far', 'mid', 'near'],
+  },
+  medium: {
+    sampleCount: 48,
+    spectrumBars: 40,
+    shadowBlurScale: 0.72,
+    anchorCount: Math.max(3, MESH_ANCHORS.length - 1),
+    bloomCount: Math.max(1, BLOOM_POINTS.length - 1),
+    layers: ['far', 'mid', 'near'],
+  },
+  low: {
+    sampleCount: 32,
+    spectrumBars: 28,
+    shadowBlurScale: 0.52,
+    anchorCount: Math.max(2, MESH_ANCHORS.length - 3),
+    bloomCount: 1,
+    layers: ['mid', 'near'],
+  },
+};
 
 const clamp = (value: number, min: number, max: number) => {
   return Math.min(max, Math.max(min, value));
@@ -287,6 +325,7 @@ const drawSignalCorridor = (
   lowMid: number,
   profile: LayerProfile,
   reducedMotion: boolean,
+  shadowBlurScale: number,
 ) => {
   const laneCount = 3;
   const motionFactor = reducedMotion ? 0.52 : 1;
@@ -336,7 +375,7 @@ const drawSignalCorridor = (
 
     context.lineWidth = Math.max(1, maxDimension * (0.0012 + ratio * 0.00085));
     context.strokeStyle = gradient;
-    context.shadowBlur = maxDimension * 0.015 * profile.bloomScale;
+    context.shadowBlur = maxDimension * 0.015 * profile.bloomScale * shadowBlurScale;
     context.shadowColor = `rgba(${tone[0]}, ${tone[1]}, ${tone[2]}, ${alpha * 0.44})`;
     context.stroke();
   }
@@ -351,6 +390,7 @@ const drawLayer = (
   energy: number,
   lowMid: number,
   reducedMotion: boolean,
+  qualityConfig: (typeof TIER_CONFIG)[AmbientQualityTier],
 ) => {
   const { canvas, context, profile } = layer;
   const width = canvas.clientWidth;
@@ -385,9 +425,10 @@ const drawLayer = (
     lowMid,
     profile,
     reducedMotion,
+    qualityConfig.shadowBlurScale,
   );
 
-  for (const anchor of MESH_ANCHORS) {
+  for (const anchor of MESH_ANCHORS.slice(0, qualityConfig.anchorCount)) {
     const baseTone = palette[anchor.tone];
     const tone = mixRgb(BACKGROUND_TONE, baseTone, profile.toneMix);
 
@@ -411,7 +452,7 @@ const drawLayer = (
     drawBloom(context, x, y, radius, tone, alpha);
   }
 
-  for (const bloom of BLOOM_POINTS) {
+  for (const bloom of BLOOM_POINTS.slice(0, qualityConfig.bloomCount)) {
     const baseTone = palette[bloom.tone];
     const pulse = 0.86 + Math.sin(time * (0.54 + bloom.weight * 0.08) + bloom.phase) * (reducedMotion ? 0.04 : 0.14);
     const bloomEnergy = clamp(energy * 0.9 + lowMid * 0.8, 0, 1);
@@ -449,10 +490,21 @@ export const PageAudioAmbient = ({
     derivePalette(accentRgb, softRgb ?? mixRgb(accentRgb, [255, 255, 255], 0.32)),
   );
   const reducedMotionRef = useRef(false);
-  const pageVisibleRef = useRef(true);
+  const pageVisibilityRef = useRef<DocumentVisibilityState>('visible');
+  const qualityTierRef = useRef<AmbientQualityTier>('high');
   const energyRef = useRef(0);
   const lowMidRef = useRef(0);
-  const cssEnergyRef = useRef(-1);
+  const cssSnapshotRef = useRef({ energy: -1, lowMid: -1, updatedAt: 0 });
+  const reportFrame = useAmbientFpsInstrumentation(AMBIENT_FPS_METER_ENABLED);
+  const updateQualityTier = () => {
+    qualityTierRef.current = resolveAmbientQualityTier({
+      reducedMotion: reducedMotionRef.current,
+      visibilityState: pageVisibilityRef.current,
+      hardwareConcurrency: navigator.hardwareConcurrency || 1,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
+  };
 
   const resolvedSoftRgb = useMemo(() => {
     return softRgb ?? mixRgb(accentRgb, [255, 255, 255], 0.32);
@@ -474,6 +526,7 @@ export const PageAudioAmbient = ({
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updateMotion = () => {
       reducedMotionRef.current = mediaQuery.matches;
+      updateQualityTier();
     };
 
     updateMotion();
@@ -482,20 +535,23 @@ export const PageAudioAmbient = ({
     return () => {
       mediaQuery.removeEventListener('change', updateMotion);
     };
-  }, []);
+  }, [reportFrame]);
 
   useEffect(() => {
-    const updateVisibility = () => {
-      pageVisibleRef.current = document.visibilityState === 'visible';
+    const updateRuntimeSignals = () => {
+      pageVisibilityRef.current = document.visibilityState;
+      updateQualityTier();
     };
 
-    updateVisibility();
-    document.addEventListener('visibilitychange', updateVisibility);
+    updateRuntimeSignals();
+    document.addEventListener('visibilitychange', updateRuntimeSignals);
+    window.addEventListener('resize', updateRuntimeSignals);
 
     return () => {
-      document.removeEventListener('visibilitychange', updateVisibility);
+      document.removeEventListener('visibilitychange', updateRuntimeSignals);
+      window.removeEventListener('resize', updateRuntimeSignals);
     };
-  }, []);
+  }, [reportFrame]);
 
   useEffect(() => {
     const layerCanvases = [
@@ -528,7 +584,7 @@ export const PageAudioAmbient = ({
     const resize = () => {
       const reducedMotion = reducedMotionRef.current;
       const rawDpr = window.devicePixelRatio || 1;
-      const dpr = Math.min(rawDpr, reducedMotion ? 1 : MAX_DEVICE_PIXEL_RATIO);
+      const dpr = Math.min(rawDpr, reducedMotion ? 1 : ambientPerformanceConfig.maxDpr);
 
       for (const layer of layers) {
         const bounds = layer.canvas.getBoundingClientRect();
@@ -551,13 +607,29 @@ export const PageAudioAmbient = ({
     resize();
 
     const draw = (timestamp: number) => {
-      const reducedMotion = reducedMotionRef.current;
-      const isVisible = pageVisibleRef.current;
-      const isActive = isPlayingRef.current;
+      reportFrame(timestamp);
 
-      const activeFps = reducedMotion ? 30 : ACTIVE_FPS;
-      const idleFps = reducedMotion ? 20 : IDLE_FPS;
-      const targetFps = isVisible ? (isActive ? activeFps : idleFps) : HIDDEN_FPS;
+      const reducedMotion = reducedMotionRef.current;
+      const visibilityState = pageVisibilityRef.current;
+      const isVisible = visibilityState === 'visible';
+      const isActive = isPlayingRef.current;
+      const qualityTier = qualityTierRef.current;
+      const qualityConfig = TIER_CONFIG[qualityTier];
+
+      const activeFps = reducedMotion
+        ? ambientPerformanceConfig.lowPowerFps
+        : qualityTier === 'low'
+          ? ambientPerformanceConfig.lowPowerFps
+          : ambientPerformanceConfig.activeFps;
+      const idleFps =
+        qualityTier === 'low'
+          ? ambientPerformanceConfig.lowPowerFps
+          : ambientPerformanceConfig.idleFps;
+      const targetFps = isVisible
+        ? isActive
+          ? activeFps
+          : idleFps
+        : ambientPerformanceConfig.hiddenFps;
       const frameBudget = 1000 / targetFps;
 
       if (timestamp - lastFrameTimestamp < frameBudget) {
@@ -566,8 +638,8 @@ export const PageAudioAmbient = ({
       }
       lastFrameTimestamp = timestamp;
 
-      const waveform = isActive ? audioEngine.getWaveformBins(SAMPLE_COUNT) : null;
-      const spectrum = isActive ? audioEngine.getSpectrumBars(SPECTRUM_BARS) : null;
+      const waveform = isActive ? audioEngine.getWaveformBins(qualityConfig.sampleCount) : null;
+      const spectrum = isActive ? audioEngine.getSpectrumBars(qualityConfig.spectrumBars) : null;
 
       const rmsTarget = getRms(waveform);
       const lowMidTarget = getBandEnergy(spectrum, 6, 24);
@@ -583,13 +655,21 @@ export const PageAudioAmbient = ({
       const lowMid = clamp(lowMidRef.current, 0, 1);
 
       const root = rootRef.current;
-      if (root && Math.abs(energy - cssEnergyRef.current) > 0.008) {
+      const elapsedSinceCss = timestamp - cssSnapshotRef.current.updatedAt;
+      const energyDelta = Math.abs(energy - cssSnapshotRef.current.energy);
+      const lowMidDelta = Math.abs(lowMid - cssSnapshotRef.current.lowMid);
+      const shouldUpdateCss =
+        elapsedSinceCss >= ambientPerformanceConfig.cssUpdateIntervalMs &&
+        (energyDelta > ambientPerformanceConfig.cssDeltaThreshold ||
+          lowMidDelta > ambientPerformanceConfig.cssDeltaThreshold);
+
+      if (root && shouldUpdateCss) {
         root.style.setProperty('--ambient-energy', energy.toFixed(3));
         root.style.setProperty('--ambient-bloom', (0.14 + energy * 0.4).toFixed(3));
         root.style.setProperty('--ambient-corridor', (0.36 + energy * 0.16).toFixed(3));
         root.style.setProperty('--ambient-vignette', (0.54 + (1 - energy) * 0.16).toFixed(3));
         root.style.setProperty('--ambient-pulse', (0.16 + lowMid * 0.42 + energy * 0.24).toFixed(3));
-        cssEnergyRef.current = energy;
+        cssSnapshotRef.current = { energy, lowMid, updatedAt: timestamp };
       }
 
       const paletteLerp = reducedMotion ? 0.09 : 0.06;
@@ -597,7 +677,16 @@ export const PageAudioAmbient = ({
       renderPaletteRef.current = palette;
 
       for (const layer of layers) {
-        drawLayer(layer, palette, timestamp, energy, lowMid, reducedMotion);
+        layer.canvas.style.opacity = qualityConfig.layers.includes(layer.profile.key) ? '1' : '0';
+      }
+
+      for (const layer of layers) {
+        if (!qualityConfig.layers.includes(layer.profile.key)) {
+          layer.context.clearRect(0, 0, layer.canvas.clientWidth, layer.canvas.clientHeight);
+          continue;
+        }
+
+        drawLayer(layer, palette, timestamp, energy, lowMid, reducedMotion, qualityConfig);
       }
 
       rafId = window.requestAnimationFrame(draw);
@@ -609,7 +698,7 @@ export const PageAudioAmbient = ({
       observer?.disconnect();
       window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [reportFrame]);
 
   return (
     <div ref={rootRef} className={cn('page-audio-ambient', className)} aria-hidden='true'>
@@ -622,9 +711,4 @@ export const PageAudioAmbient = ({
     </div>
   );
 };
-
-
-
-
-
 
