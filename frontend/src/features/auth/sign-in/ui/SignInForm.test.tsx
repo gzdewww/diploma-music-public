@@ -45,7 +45,7 @@ describe('SignInForm OAuth smoke-check', () => {
     render(
       <Provider store={createStore()}>
         <MemoryRouter>
-          <SignInForm />
+          <SignInForm mode="login" />
         </MemoryRouter>
       </Provider>,
     );
