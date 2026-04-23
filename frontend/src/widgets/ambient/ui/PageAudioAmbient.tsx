@@ -55,6 +55,27 @@ interface LayerRuntime {
   profile: LayerProfile;
 }
 
+interface AmbientEnergySample {
+  energyTarget: number;
+  lowMidTarget: number;
+}
+
+interface AmbientEnergySource {
+  kind: 'audio-reactive' | 'kinetic';
+  sample: (qualityConfig: AmbientSceneConfig, timestamp: number) => AmbientEnergySample;
+}
+
+interface AmbientSceneConfig {
+  sampleCount: number;
+  spectrumBars: number;
+  shadowBlurScale: number;
+  anchorCount: number;
+  bloomCount: number;
+  layers: LayerProfile['key'][];
+  corridorLaneCount: number;
+  corridorFogStrength: number;
+}
+
 const BACKGROUND_TONE: [number, number, number] = [15, 15, 16];
 const AMBIENT_FPS_METER_ENABLED = import.meta.env.DEV;
 
@@ -172,17 +193,7 @@ const BLOOM_POINTS: Array<{ x: number; y: number; spread: number; weight: number
   { x: 0.84, y: 0.25, spread: 0.18, weight: 0.96, tone: 'soft', phase: 3.2 },
 ];
 
-const TIER_CONFIG: Record<
-  AmbientQualityTier,
-  {
-    sampleCount: number;
-    spectrumBars: number;
-    shadowBlurScale: number;
-    anchorCount: number;
-    bloomCount: number;
-    layers: LayerProfile['key'][];
-  }
-> = {
+const TIER_CONFIG: Record<AmbientQualityTier, AmbientSceneConfig> = {
   high: {
     sampleCount: 72,
     spectrumBars: 56,
@@ -190,6 +201,8 @@ const TIER_CONFIG: Record<
     anchorCount: MESH_ANCHORS.length,
     bloomCount: BLOOM_POINTS.length,
     layers: ['far', 'mid', 'near'],
+    corridorLaneCount: 3,
+    corridorFogStrength: 1,
   },
   medium: {
     sampleCount: 48,
@@ -198,6 +211,8 @@ const TIER_CONFIG: Record<
     anchorCount: Math.max(3, MESH_ANCHORS.length - 1),
     bloomCount: Math.max(1, BLOOM_POINTS.length - 1),
     layers: ['far', 'mid', 'near'],
+    corridorLaneCount: 3,
+    corridorFogStrength: 0.82,
   },
   low: {
     sampleCount: 32,
@@ -206,6 +221,8 @@ const TIER_CONFIG: Record<
     anchorCount: Math.max(2, MESH_ANCHORS.length - 3),
     bloomCount: 1,
     layers: ['mid', 'near'],
+    corridorLaneCount: 2,
+    corridorFogStrength: 0.66,
   },
 };
 
@@ -296,6 +313,76 @@ const getBandEnergy = (bars: Float32Array | null, from: number, to: number) => {
   return clamp(total / count, 0, 1);
 };
 
+const LIGHTWEIGHT_SCENE_SCALE = {
+  anchorCount: 0.58,
+  bloomCount: 0.5,
+  shadowBlurScale: 0.72,
+  corridorLaneCount: 0.66,
+  corridorFogStrength: 0.74,
+} as const;
+
+const getSceneConfig = (qualityTier: AmbientQualityTier, sourceKind: AmbientEnergySource['kind']): AmbientSceneConfig => {
+  const base = TIER_CONFIG[qualityTier];
+  if (sourceKind === 'audio-reactive') {
+    return base;
+  }
+
+  return {
+    ...base,
+    layers: base.layers.includes('mid') ? ['mid', 'near'] : ['near'],
+    anchorCount: Math.max(2, Math.floor(base.anchorCount * LIGHTWEIGHT_SCENE_SCALE.anchorCount)),
+    bloomCount: Math.max(1, Math.floor(base.bloomCount * LIGHTWEIGHT_SCENE_SCALE.bloomCount)),
+    shadowBlurScale: base.shadowBlurScale * LIGHTWEIGHT_SCENE_SCALE.shadowBlurScale,
+    corridorLaneCount: Math.max(1, Math.floor(base.corridorLaneCount * LIGHTWEIGHT_SCENE_SCALE.corridorLaneCount)),
+    corridorFogStrength: base.corridorFogStrength * LIGHTWEIGHT_SCENE_SCALE.corridorFogStrength,
+  };
+};
+
+const smoothNoise = (seed: number) => {
+  return (
+    Math.sin(seed * 1.17) * 0.5 +
+    Math.sin(seed * 0.43 + 1.3) * 0.3 +
+    Math.cos(seed * 0.21 + 2.4) * 0.2
+  );
+};
+
+const createAudioReactiveEnergySource = (): AmbientEnergySource => {
+  return {
+    kind: 'audio-reactive',
+    sample: (qualityConfig) => {
+      const waveform = audioEngine.getWaveformBins(qualityConfig.sampleCount);
+      const spectrum = audioEngine.getSpectrumBars(qualityConfig.spectrumBars);
+      const rms = getRms(waveform);
+      const lowMid = getBandEnergy(spectrum, 6, 24);
+
+      return {
+        energyTarget: clamp(rms * 0.66 + lowMid * 0.88 - 0.06, 0, 1),
+        lowMidTarget: lowMid,
+      };
+    },
+  };
+};
+
+const createKineticEnergySource = (): AmbientEnergySource => {
+  return {
+    kind: 'kinetic',
+    sample: (_qualityConfig, timestamp) => {
+      const time = timestamp * 0.001;
+      const drift = Math.sin(time * 0.24 + 0.6) * 0.5 + 0.5;
+      const pulse = Math.sin(time * 0.92) * 0.5 + 0.5;
+      const microPulse = Math.sin(time * 1.73 + 2.4) * 0.5 + 0.5;
+      const noise = smoothNoise(time * 0.7 + 0.4) * 0.5 + 0.5;
+      const lowMidTarget = clamp(0.1 + drift * 0.25 + microPulse * 0.2 + noise * 0.12, 0.05, 0.72);
+      const energyTarget = clamp(0.14 + pulse * 0.28 + drift * 0.18 + noise * 0.16, 0.08, 0.8);
+
+      return {
+        energyTarget,
+        lowMidTarget,
+      };
+    },
+  };
+};
+
 const drawBloom = (
   context: CanvasRenderingContext2D,
   x: number,
@@ -326,20 +413,31 @@ const drawSignalCorridor = (
   profile: LayerProfile,
   reducedMotion: boolean,
   shadowBlurScale: number,
+  laneCount: number,
+  fogStrength: number,
 ) => {
-  const laneCount = 3;
+  const normalizedLaneCount = Math.max(1, laneCount);
   const motionFactor = reducedMotion ? 0.52 : 1;
 
   const corridorFog = context.createLinearGradient(width * 0.08, height * 0.22, width * 0.92, height * 0.84);
-  corridorFog.addColorStop(0, `rgba(${palette.shadow[0]}, ${palette.shadow[1]}, ${palette.shadow[2]}, ${0.035 * profile.alphaScale})`);
-  corridorFog.addColorStop(0.5, `rgba(${palette.blend[0]}, ${palette.blend[1]}, ${palette.blend[2]}, ${(0.026 + energy * 0.038) * profile.alphaScale})`);
-  corridorFog.addColorStop(1, `rgba(${palette.soft[0]}, ${palette.soft[1]}, ${palette.soft[2]}, ${0.03 * profile.alphaScale})`);
+  corridorFog.addColorStop(
+    0,
+    `rgba(${palette.shadow[0]}, ${palette.shadow[1]}, ${palette.shadow[2]}, ${0.035 * profile.alphaScale * fogStrength})`,
+  );
+  corridorFog.addColorStop(
+    0.5,
+    `rgba(${palette.blend[0]}, ${palette.blend[1]}, ${palette.blend[2]}, ${(0.026 + energy * 0.038) * profile.alphaScale * fogStrength})`,
+  );
+  corridorFog.addColorStop(
+    1,
+    `rgba(${palette.soft[0]}, ${palette.soft[1]}, ${palette.soft[2]}, ${0.03 * profile.alphaScale * fogStrength})`,
+  );
 
   context.fillStyle = corridorFog;
   context.fillRect(0, 0, width, height);
 
-  for (let lane = 0; lane < laneCount; lane += 1) {
-    const ratio = lane / (laneCount - 1);
+  for (let lane = 0; lane < normalizedLaneCount; lane += 1) {
+    const ratio = normalizedLaneCount <= 1 ? 0.5 : lane / (normalizedLaneCount - 1);
     const laneY = height * (0.26 + ratio * 0.42);
     const amplitude =
       height *
@@ -390,7 +488,7 @@ const drawLayer = (
   energy: number,
   lowMid: number,
   reducedMotion: boolean,
-  qualityConfig: (typeof TIER_CONFIG)[AmbientQualityTier],
+  qualityConfig: AmbientSceneConfig,
 ) => {
   const { canvas, context, profile } = layer;
   const width = canvas.clientWidth;
@@ -426,6 +524,8 @@ const drawLayer = (
     profile,
     reducedMotion,
     qualityConfig.shadowBlurScale,
+    qualityConfig.corridorLaneCount,
+    qualityConfig.corridorFogStrength,
   );
 
   for (const anchor of MESH_ANCHORS.slice(0, qualityConfig.anchorCount)) {
@@ -494,6 +594,8 @@ export const PageAudioAmbient = ({
   const qualityTierRef = useRef<AmbientQualityTier>('high');
   const energyRef = useRef(0);
   const lowMidRef = useRef(0);
+  const audioReactiveSourceRef = useRef<AmbientEnergySource>(createAudioReactiveEnergySource());
+  const kineticSourceRef = useRef<AmbientEnergySource>(createKineticEnergySource());
   const cssSnapshotRef = useRef({ energy: -1, lowMid: -1, updatedAt: 0 });
   const reportFrame = useAmbientFpsInstrumentation(AMBIENT_FPS_METER_ENABLED);
   const updateQualityTier = () => {
@@ -614,7 +716,10 @@ export const PageAudioAmbient = ({
       const isVisible = visibilityState === 'visible';
       const isActive = isPlayingRef.current;
       const qualityTier = qualityTierRef.current;
-      const qualityConfig = TIER_CONFIG[qualityTier];
+      // Rule: without an active AudioContext we must not call audioEngine.getWaveformBins/getSpectrumBars.
+      const hasActiveAudioContext = isActive && audioEngine.hasActiveAudioContext();
+      const energySource = hasActiveAudioContext ? audioReactiveSourceRef.current : kineticSourceRef.current;
+      const qualityConfig = getSceneConfig(qualityTier, energySource.kind);
 
       const activeFps = reducedMotion
         ? ambientPerformanceConfig.lowPowerFps
@@ -638,18 +743,12 @@ export const PageAudioAmbient = ({
       }
       lastFrameTimestamp = timestamp;
 
-      const waveform = isActive ? audioEngine.getWaveformBins(qualityConfig.sampleCount) : null;
-      const spectrum = isActive ? audioEngine.getSpectrumBars(qualityConfig.spectrumBars) : null;
+      const { energyTarget, lowMidTarget } = energySource.sample(qualityConfig, timestamp);
+      const energySmoothing = energySource.kind === 'audio-reactive' ? 0.16 : 0.08;
+      const lowMidSmoothing = energySource.kind === 'audio-reactive' ? 0.2 : 0.1;
 
-      const rmsTarget = getRms(waveform);
-      const lowMidTarget = getBandEnergy(spectrum, 6, 24);
-      const energyTarget = clamp(rmsTarget * 0.66 + lowMidTarget * 0.88 - 0.06, 0, 1);
-
-      const energySmoothing = isActive ? 0.16 : 0.06;
-      const lowMidSmoothing = isActive ? 0.2 : 0.08;
-
-      energyRef.current = smooth(energyRef.current, isActive ? energyTarget : energyTarget * 0.4, energySmoothing);
-      lowMidRef.current = smooth(lowMidRef.current, isActive ? lowMidTarget : lowMidTarget * 0.5, lowMidSmoothing);
+      energyRef.current = smooth(energyRef.current, energyTarget, energySmoothing);
+      lowMidRef.current = smooth(lowMidRef.current, lowMidTarget, lowMidSmoothing);
 
       const energy = clamp(energyRef.current, 0, 1);
       const lowMid = clamp(lowMidRef.current, 0, 1);
@@ -711,4 +810,3 @@ export const PageAudioAmbient = ({
     </div>
   );
 };
-
