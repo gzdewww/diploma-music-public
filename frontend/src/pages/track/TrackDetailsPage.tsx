@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
@@ -17,7 +17,7 @@ import { useCoverPalette } from '@/shared/lib/palette/useCoverPalette';
 import { CoverViewerModal } from '@/shared/ui/cover-viewer/CoverViewerModal';
 import { ErrorState } from '@/shared/ui/states/ErrorState';
 import { LoadingState } from '@/shared/ui/states/LoadingState';
-import { PageAudioAmbient } from '@/widgets/ambient/ui/PageAudioAmbient';
+import { clearTrackAmbient, setTrackAmbient } from '@/widgets/ambient/model/ambient.slice';
 import { resolveLicensePrice } from '@/widgets/track-product/model/licenseComparison';
 import { CommentsSection } from '@/widgets/track-product/ui/CommentsSection';
 import { LicenseComparison } from '@/widgets/track-product/ui/LicenseComparison';
@@ -60,6 +60,10 @@ export const TrackDetailsPage = () => {
   } = usePlayerController({ enableLifecycle: false });
 
   const track = trackQuery.data;
+  const isCurrentTrackPlaying =
+    Boolean(track) &&
+    playerState.currentTrack?.id === track.id &&
+    playerState.status === 'playing';
 
   const relatedTracks = useMemo(() => {
     return (relatedQuery.data?.items ?? []).filter((item) => item.id !== trackId).slice(0, 6);
@@ -70,6 +74,25 @@ export const TrackDetailsPage = () => {
       dispatch(registerTrackView(trackId));
     }
   }, [dispatch, trackId]);
+
+  useEffect(() => {
+    if (!track) {
+      dispatch(clearTrackAmbient());
+      return undefined;
+    }
+
+    dispatch(
+      setTrackAmbient({
+        accentRgb: palette.accentRgb,
+        softRgb: palette.softRgb,
+        isPlaying: isCurrentTrackPlaying,
+      }),
+    );
+
+    return () => {
+      dispatch(clearTrackAmbient());
+    };
+  }, [dispatch, isCurrentTrackPlaying, palette.accentRgb, palette.softRgb, track]);
 
   if (!trackId) {
     return (
@@ -98,9 +121,6 @@ export const TrackDetailsPage = () => {
   const isHiddenLifecycle = track.lifecycleStatus === 'HIDDEN' || track.lifecycleStatus === 'DRAFT';
   const isUnavailable = track.isArchived || isExclusiveSold || isHiddenLifecycle;
   const selectedPrice = resolveLicensePrice(selectedLicense, track.prices);
-
-  const isCurrentTrackPlaying =
-    playerState.currentTrack?.id === track.id && playerState.status === 'playing';
 
   const likesCount = track.likes + (liked ? 1 : 0);
 
@@ -133,12 +153,6 @@ export const TrackDetailsPage = () => {
 
   return (
     <main className='page track-page immersive-page' style={palette.pageStyleVars}>
-      <PageAudioAmbient
-        isPlaying={isCurrentTrackPlaying}
-        accentRgb={palette.accentRgb}
-        softRgb={palette.softRgb}
-      />
-
       <ProductStateBanner
         isArchived={track.isArchived}
         isHidden={isHiddenLifecycle}
