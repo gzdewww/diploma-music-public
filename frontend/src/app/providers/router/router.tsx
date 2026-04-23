@@ -2,6 +2,7 @@
 import { RoleLandingRedirect } from '@/app/providers/router/RoleLandingRedirect';
 import { RouteGuard } from '@/app/providers/router/RouteGuard';
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
 import { AlbumPage } from '@/pages/album/AlbumPage';
 import { CartPage } from '@/pages/cart/CartPage';
@@ -21,6 +22,12 @@ import { StudioTransactionsPage } from '@/pages/studio/StudioTransactionsPage';
 import { StudioUploadPage } from '@/pages/studio/StudioUploadPage';
 import { TrackDetailsPage } from '@/pages/track/TrackDetailsPage';
 import { AppShell } from '@/widgets/app-shell/ui/AppShell';
+import type { AmbientProfile } from '@/widgets/ambient/model/ambient.types';
+
+
+const withAmbientHandle = (ambientProfile: AmbientProfile) => ({
+  handle: { ambientProfile },
+});
 
 export const router = createBrowserRouter([
   {
@@ -28,14 +35,18 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
+    path: '/register',
+    element: <RegisterPage />,
+  },
+  {
     path: '/',
     element: <AppShell />,
     children: [
       { index: true, element: <RoleLandingRedirect /> },
-      { path: 'home', element: <HomeDiscoveryPage /> },
-      { path: 'catalog', element: <CatalogPage /> },
-      { path: 'producers', element: <ProducersPage /> },
-      { path: 'tracks/:trackId', element: <TrackDetailsPage /> },
+      { path: 'home', element: <HomeDiscoveryPage />, ...withAmbientHandle('kinetic') },
+      { path: 'catalog', element: <CatalogPage />, ...withAmbientHandle('kinetic') },
+      { path: 'producers', element: <ProducersPage />, ...withAmbientHandle('kinetic') },
+      { path: 'tracks/:trackId', element: <TrackDetailsPage />, ...withAmbientHandle('audioReactive') },
       { path: 'albums/:albumSlug', element: <AlbumPage /> },
       { path: 'playlists/:playlistSlug', element: <PlaylistPage /> },
 
@@ -48,7 +59,7 @@ export const router = createBrowserRouter([
         element: <RouteGuard />,
         children: [
           { path: 'cart', element: <CartPage /> },
-          { path: 'checkout', element: <CheckoutPage /> },
+          { path: 'checkout', element: <CheckoutPage />, ...withAmbientHandle('minimal') },
           { path: 'messages', element: <MessagesPage /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: 'profile/cabinet', element: <Navigate to='/profile' replace /> },
@@ -56,6 +67,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RouteGuard allowedRoles={['PRODUCER']} />,
+        ...withAmbientHandle('minimal'),
         children: [
           { path: 'studio', element: <StudioDashboardPage /> },
           { path: 'studio/tracks', element: <StudioTracksPage /> },
@@ -70,6 +82,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RouteGuard allowedRoles={['ADMIN']} />,
+        ...withAmbientHandle('minimal'),
         children: [{ path: 'admin/overview', element: <AdminOverviewPage /> }],
       },
       { path: 'producer/upload', element: <Navigate to='/studio/upload' replace /> },

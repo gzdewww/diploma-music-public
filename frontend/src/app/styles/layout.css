@@ -23,6 +23,13 @@
   --app-ambient-border-tint: 20%;
 }
 
+.app-layout--mode-track {
+  --app-ambient-aura-alpha: 0.22;
+  --app-ambient-corridor-alpha: 0.14;
+  --app-ambient-panel-tint: 18%;
+  --app-ambient-border-tint: 22%;
+}
+
 .app-layout--mode-general {
   --app-ambient-aura-alpha: 0.14;
   --app-ambient-corridor-alpha: 0.09;

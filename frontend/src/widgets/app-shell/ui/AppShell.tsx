@@ -1,4 +1,4 @@
-﻿import { Outlet, useLocation } from 'react-router-dom';
+﻿import { Outlet, useMatches } from 'react-router-dom';
 import { type CSSProperties, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { ensureMessagingBootstrap } from '@/entities/message/model/message.slice';
@@ -28,32 +28,29 @@ import { GlobalSearchOverlay } from '@/widgets/app-shell/ui/GlobalSearchOverlay'
 import { MiniPlayer } from '@/widgets/app-shell/ui/MiniPlayer';
 import { NotificationsPanel } from '@/widgets/app-shell/ui/NotificationsPanel';
 import { QuickCartPanel } from '@/widgets/app-shell/ui/QuickCartPanel';
+import {
+  DEFAULT_AMBIENT_PROFILE,
+  isAmbientProfile,
+  type AmbientProfile,
+} from '@/widgets/ambient/model/ambient.types';
+import { GlobalAmbientLayer } from '@/widgets/ambient/ui/GlobalAmbientLayer';
 
-type AmbientMode = 'media' | 'general' | 'utility';
+interface RouteAmbientHandle {
+  ambientProfile?: AmbientProfile;
+}
 
-const isMediaPath = (pathname: string) => {
-  return /^\/(tracks|albums|playlists)(\/|$)/.test(pathname);
-};
+const resolveAmbientProfile = (matches: ReturnType<typeof useMatches>): AmbientProfile => {
+  const matchedProfile = [...matches]
+    .reverse()
+    .map((match) => (match.handle as RouteAmbientHandle | undefined)?.ambientProfile)
+    .find(isAmbientProfile);
 
-const isUtilityPath = (pathname: string) => {
-  return /^\/(checkout|studio|moderation|admin)(\/|$)/.test(pathname);
-};
-
-const resolveAmbientMode = (pathname: string): AmbientMode => {
-  if (isMediaPath(pathname)) {
-    return 'media';
-  }
-
-  if (isUtilityPath(pathname)) {
-    return 'utility';
-  }
-
-  return 'general';
+  return matchedProfile ?? DEFAULT_AMBIENT_PROFILE;
 };
 
 export const AppShell = () => {
   const dispatch = useAppDispatch();
-  const location = useLocation();
+  const matches = useMatches();
 
   const isSidebarOpen = useAppSelector(selectIsSidebarOpen);
   const isQuickCartOpen = useAppSelector(selectIsQuickCartOpen);
@@ -65,10 +62,7 @@ export const AppShell = () => {
 
   const appPalette = useCoverPalette(currentTrack?.coverUrl);
 
-  const ambientMode = useMemo(
-    () => resolveAmbientMode(location.pathname),
-    [location.pathname],
-  );
+  const ambientProfile = useMemo(() => resolveAmbientProfile(matches), [matches]);
 
   const miniPlayerVisibleHeight = useMemo(() => {
     if (!currentTrack) {
@@ -110,7 +104,7 @@ export const AppShell = () => {
 
   useEffect(() => {
     dispatch(closeAllShellOverlays());
-  }, [dispatch, location.pathname]);
+  }, [dispatch, matches]);
 
   useEffect(() => {
     if (!sessionUser) {
@@ -184,12 +178,17 @@ export const AppShell = () => {
 
   return (
     <div
-      className={cn('app-layout', `app-layout--mode-${ambientMode}`)}
+      className={cn('app-layout', `app-layout--mode-${ambientProfile}`)}
       style={appLayoutStyle}
-      data-ambient-mode={ambientMode}
+      data-ambient-mode={ambientProfile}
       data-player-mode={miniPlayerMode}
     >
       <AppHeader />
+      <GlobalAmbientLayer
+        profile={ambientProfile}
+        accentRgb={appPalette.accentRgb}
+        softRgb={appPalette.softRgb}
+      />
 
       <div className='shell-grid'>
         <AppSidebar isOpen={isSidebarOpen} onClose={() => dispatch(closeSidebar())} />

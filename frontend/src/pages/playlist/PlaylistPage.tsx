@@ -1,7 +1,6 @@
 ﻿import { useMemo } from 'react';
 import { IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { useParams } from 'react-router-dom';
-import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import { useCoverPalette } from '@/shared/lib/palette/useCoverPalette';
 import { resolvePlaylistTitle } from '@/shared/lib/marketplaceLinks';
@@ -9,14 +8,12 @@ import { EmptyState } from '@/shared/ui/states/EmptyState';
 import { ErrorState } from '@/shared/ui/states/ErrorState';
 import { LoadingState } from '@/shared/ui/states/LoadingState';
 import { TrackList } from '@/widgets/track-list/ui/TrackList';
-import { PageAudioAmbient } from '@/widgets/ambient/ui/PageAudioAmbient';
 
 export const PlaylistPage = () => {
   const params = useParams<{ playlistSlug: string }>();
   const playlistSlug = decodeURIComponent(params.playlistSlug ?? '').trim().toLowerCase();
 
   const catalogQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 250, sort: 'popular' });
-  const { state: playerState } = usePlayerController({ enableLifecycle: false });
 
   const tracks = useMemo(() => {
     const source = catalogQuery.data?.items ?? [];
@@ -25,11 +22,6 @@ export const PlaylistPage = () => {
 
   const coverTrack = tracks[0];
   const palette = useCoverPalette(coverTrack?.coverUrl);
-
-  const isPlaylistPlaying =
-    playerState.status === 'playing' &&
-    Boolean(playerState.currentTrack) &&
-    Boolean(playerState.currentTrack?.tags.some((tag) => tag.toLowerCase() === playlistSlug));
 
   if (catalogQuery.isLoading) {
     return (
@@ -60,12 +52,6 @@ export const PlaylistPage = () => {
 
   return (
     <main className='page collection-page immersive-page' style={palette.pageStyleVars}>
-      <PageAudioAmbient
-        isPlaying={isPlaylistPlaying}
-        accentRgb={palette.accentRgb}
-        softRgb={palette.softRgb}
-      />
-
       <section className='panel collection-hero'>
         <div className='collection-hero__cover'>
           {coverTrack?.coverUrl ? (
@@ -95,7 +81,6 @@ export const PlaylistPage = () => {
     </main>
   );
 };
-
 
 
 

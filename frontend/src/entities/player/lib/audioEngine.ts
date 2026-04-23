@@ -75,6 +75,10 @@
     this.audio.volume = Math.min(1, Math.max(0, value));
   }
 
+  hasActiveAudioContext() {
+    return this.audioContext?.state === 'running' && Boolean(this.analyserNode);
+  }
+
   getSpectrumBars(count: number) {
     this.ensureAnalysisGraph();
 
@@ -162,5 +166,4 @@
 }
 
 export const audioEngine = new AudioEngine();
-
 
