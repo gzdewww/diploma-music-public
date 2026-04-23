@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@/app/providers/store/hooks';
 import { getRoleDestination } from '@/app/providers/router/roleDestinations';
 import {
@@ -215,10 +216,14 @@ export const SignInForm = ({ mode }: SignInFormProps) => {
           {isBusy ? progressText : isRegisterMode ? 'Создать аккаунт' : 'Войти'}
         </Button>
 
-        {!isMockMode && !isRegisterMode ? (
-          <div className='row auth-card__oauth-row'>
-            <Button type='button' variant='ghost' onClick={() => handleOAuthClick('google')} disabled={isBusy}>
-              {isBusy ? progressText : 'Войти через Google'}
+        <p className='page__subtitle'>
+          Нет аккаунта? <Link to='/register'>Зарегистрироваться</Link>
+        </p>
+
+        {!isMockMode ? (
+          <div className='row'>
+            <Button type='button' variant='ghost' onClick={() => handleOAuthClick('google')} disabled={isOauthLoading}>
+              Войти через Google
             </Button>
             <Button type='button' variant='ghost' onClick={() => handleOAuthClick('vk')} disabled={isBusy}>
               {isBusy ? progressText : 'Войти через VK'}
