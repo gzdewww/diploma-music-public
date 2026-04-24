@@ -3,9 +3,9 @@ package org.diplom.backend.storage;
 import io.minio.*;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.io.FilenameUtils;
+import org.diplom.backend.configuration.StorageProperties;
 import org.diplom.backend.util.HttpContentTypes;
 import org.diplom.backend.vo.FileWrapperVo;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
@@ -15,9 +15,8 @@ import java.io.InputStream;
 @Service
 @RequiredArgsConstructor
 public class StorageServiceImpl implements StorageService {
-    @Value("${storage.bucket}")
-    private String bucketName;
     private final MinioClient minioClient;
+    private final StorageProperties storageProperties;
 
 
     //todo видимо проблема будет если название файла будет одинаковая. попробовать сначала грузить metainf в postgresql а потом название файла брать как айдишник
@@ -26,7 +25,7 @@ public class StorageServiceImpl implements StorageService {
         try(InputStream inputStream = new ByteArrayInputStream(file.getBytes())) {
             ObjectWriteResponse objectWriteResponse = minioClient.putObject(
                     PutObjectArgs.builder()
-                            .bucket(bucketName)
+                            .bucket(storageProperties.getBucket())
                             .object(file.getFileName())
                             .contentType(file.getContentType())
                             .stream(inputStream, inputStream.available(), -1)
@@ -45,7 +44,7 @@ public class StorageServiceImpl implements StorageService {
         try {
             GetObjectResponse object = minioClient.getObject(
                     GetObjectArgs.builder()
-                            .bucket(bucketName)
+                            .bucket(storageProperties.getBucket())
                             .object(id)
                             .build());
 

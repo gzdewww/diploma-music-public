@@ -11,5 +11,5 @@ public class StorageProperties {
     private String endpoint;
     private String accessKey;
     private String secretKey;
-    private String fileBucket;
+    private String bucket;
 }
