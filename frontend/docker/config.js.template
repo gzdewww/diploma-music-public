@@ -1,0 +1,4 @@
+window.__APP_CONFIG__ = {
+  API_URL: "${FRONTEND_API_URL}",
+  USE_LOCAL_DATA: "${FRONTEND_USE_LOCAL_DATA}"
+};

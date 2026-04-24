@@ -36,7 +36,9 @@ docker compose down
 docker compose down -v
 ```
 
-> При необходимости переопределите переменные (`POSTGRES_*`, `AUTH_FRONTEND_CALLBACK_URL`, `SECURITY_CORS_ALLOWED_ORIGINS`, `VITE_API_URL`) через `.env` рядом с `docker-compose.yml`.
+> При необходимости переопределите docker-переменные через `.env` рядом с `docker-compose.yml` (см. `.env.example`).
+
+Frontend по умолчанию обращается к backend через `FRONTEND_API_URL=/api`, а nginx внутри контейнера проксирует `/api` на `BACKEND_UPSTREAM=http://backend:8080/`.
 
 ## Backend compatibility matrix
 
