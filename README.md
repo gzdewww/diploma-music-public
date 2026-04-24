@@ -12,6 +12,32 @@ Mock-ветки в UI и session API активируются только пр�
 
 Пример production-конфига находится в `frontend/.env.production.example`.
 
+## Запуск через Docker Compose
+
+В корне проекта доступен `docker-compose.yml` с тремя сервисами:
+
+- `db` — PostgreSQL с отдельным volume для данных и healthcheck.
+- `backend` — Spring Boot сервис (build из `backend/`) с подключением к БД по service-name `db`.
+- `frontend` — production-сборка Vite-приложения (build из `frontend/`) с публикацией на `http://localhost:5173`.
+
+### Основные команды
+
+```bash
+# Запуск всех сервисов (с пересборкой образов)
+docker compose up --build
+
+# Запуск в фоне
+docker compose up --build -d
+
+# Остановка сервисов
+docker compose down
+
+# Остановка и удаление volume с БД
+docker compose down -v
+```
+
+> При необходимости переопределите переменные (`POSTGRES_*`, `AUTH_FRONTEND_CALLBACK_URL`, `SECURITY_CORS_ALLOWED_ORIGINS`, `VITE_API_URL`) через `.env` рядом с `docker-compose.yml`.
+
 ## Backend compatibility matrix
 
 | Boot version | Java version | Maven wrapper |
