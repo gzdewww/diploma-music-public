@@ -300,9 +300,12 @@ class LicensesController {
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN, AppRole.MODERATOR})
     ApiResponse<List<LicenseDto>> list(
         @CurrentSessionPrincipal SessionPrincipal principal,
-        @RequestParam(required = false) String targetBuyerId
+        @io.swagger.v3.oas.annotations.Parameter(description = "Canonical buyer selector. Use targetBuyerId.")
+        @RequestParam(required = false) String targetBuyerId,
+        @io.swagger.v3.oas.annotations.Parameter(description = "Deprecated alias for backward compatibility. Will be removed.", deprecated = true)
+        @RequestParam(required = false) String targetUserId
     ) {
-        return new ApiResponse<>(service.list(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, targetBuyerId)));
+        return new ApiResponse<>(service.list(SessionPrincipalHelper.resolveSelfOrAdminTarget(principal, SessionPrincipalHelper.resolveCanonicalTargetBuyerId(targetBuyerId, targetUserId))));
     }
 
     @PostMapping
