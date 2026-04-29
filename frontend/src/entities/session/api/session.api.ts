@@ -1,5 +1,5 @@
 import { baseApi } from '@/shared/api/baseApi';
-import { mapQueryError } from '@/shared/api/error';
+import { toQueryError } from '@/shared/api/error';
 import { env } from '@/shared/config/env';
 import { clearSession, setSession, startSessionBootstrap } from '@/entities/session/model/session.slice';
 import type { SessionUser } from '@/entities/session/model/session.types';
@@ -39,13 +39,12 @@ export const sessionApi = baseApi.injectEndpoints({
         }
 
         const result = await fetchWithBQ({ url: '/api/auth/session', credentials: 'include' });
-        const queryError = mapQueryError(result);
-        if (queryError) {
+        if (result.error) {
           if (result.error?.status === 401) {
             api.dispatch(clearSession());
             return { data: null };
           }
-          return queryError;
+          return { error: toQueryError(result.error) };
         }
 
         const payload = result.data as SessionEnvelope;
@@ -64,8 +63,7 @@ export const sessionApi = baseApi.injectEndpoints({
           body: arg,
         });
 
-        const queryError = mapQueryError(result);
-        if (queryError) return queryError;
+        if (result.error) return { error: toQueryError(result.error) };
 
         return { data: undefined };
       },
@@ -81,8 +79,7 @@ export const sessionApi = baseApi.injectEndpoints({
           body: arg,
         });
 
-        const queryError = mapQueryError(result);
-        if (queryError) return queryError;
+        if (result.error) return { error: toQueryError(result.error) };
 
         const payload = result.data as SessionEnvelope;
         api.dispatch(setSession(payload.data.user));
@@ -93,8 +90,7 @@ export const sessionApi = baseApi.injectEndpoints({
     beginOAuthLogin: builder.query<string, 'google' | 'vk'>({
       async queryFn(provider, _api, _extra, fetchWithBQ) {
         const result = await fetchWithBQ({ url: `/api/auth/login/${provider}` });
-        const queryError = mapQueryError(result);
-        if (queryError) return queryError;
+        if (result.error) return { error: toQueryError(result.error) };
 
         const payload = result.data as LoginResponse;
         return { data: payload.data.authorizationUrl };
