@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.Date;
+import java.time.OffsetDateTime;
 import java.util.Set;
 
 @AllArgsConstructor
@@ -18,9 +18,9 @@ public class TrackVo {
     private Boolean isPublished;
     private Boolean isHidden;
     private Boolean isArchived;
-    private Date publishedAt;
-    private Date createdAt;
-    private Date lastUpdatedAt;
+    private OffsetDateTime publishedAt;
+    private OffsetDateTime createdAt;
+    private OffsetDateTime lastUpdatedAt;
     private Set<GenreVo> genres;
     private UserVo producer;
 }

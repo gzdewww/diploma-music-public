@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.Date;
+import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -35,13 +35,13 @@ public class Track {
     @Column(nullable = false)
     private Boolean isArchived;
 
-    private Date publishedAt;
+    private OffsetDateTime publishedAt;
 
     @Column(nullable = false)
-    private Date createdAt;
+    private OffsetDateTime createdAt;
 
     @Column(nullable = false)
-    private Date lastUpdatedAt;
+    private OffsetDateTime lastUpdatedAt;
 
     @ManyToMany
     @JoinTable(

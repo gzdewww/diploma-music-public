@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.OffsetDateTime;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -20,7 +20,7 @@ public class UserVo {
     private Boolean isVerified;
     private Boolean isDeleted;
     private BigDecimal tokenBalance;
-    private Date createdAt;
-    private Date lastUpdatedAt;
+    private OffsetDateTime createdAt;
+    private OffsetDateTime lastUpdatedAt;
     private RoleVo role;
 }
