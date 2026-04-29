@@ -919,9 +919,13 @@
   background: color-mix(in srgb, var(--track-interactive) 40%, var(--card));
 }
 
-.track-page .comments-section__composer .textarea:focus {
+.track-page .comments-section__composer .textarea:focus-visible {
   border-color: color-mix(in srgb, var(--track-accent) 56%, var(--track-border));
   box-shadow: 0 0 0 0.1875rem rgb(var(--track-focus-rgb) / 0.28);
+}
+
+.track-page .comments-section__composer .textarea:focus:not(:focus-visible) {
+  box-shadow: none;
 }
 
 .track-page .producer-compact__avatar {
