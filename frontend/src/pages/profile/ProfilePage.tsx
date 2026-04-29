@@ -107,11 +107,11 @@ export const ProfilePage = () => {
     return new Set(followedProducerNames.map((name) => normalizeProducerFollowKey(name)));
   }, [followedProducerNames]);
 
-  const buyerId = sessionUser?.id ?? '';
+  const targetBuyerId = sessionUser?.id ?? '';
   const buyerName = sessionUser?.displayName ?? '';
 
-  const buyerLicenses = useAppSelector(selectLicensesByBuyer(buyerId));
-  const buyerTransactionsById = useAppSelector(selectTransactionsByUserId(buyerId));
+  const buyerLicenses = useAppSelector(selectLicensesByBuyer(targetBuyerId));
+  const buyerTransactionsById = useAppSelector(selectTransactionsByUserId(targetBuyerId));
   const buyerTransactionsByDisplayName = useAppSelector(selectTransactionsByUserDisplayName(buyerName));
 
   const [topUpStatus, setTopUpStatus] = useState<string | null>(null);

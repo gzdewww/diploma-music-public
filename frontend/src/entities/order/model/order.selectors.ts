@@ -80,8 +80,8 @@ export const selectAvailablePayoutByProducer = (producerName: string) => (state:
     selectRevenueByProducer(producerName)(state) - selectPendingPayoutByProducer(producerName)(state),
   );
 
-export const selectLicensesByBuyer = (buyerId: string) => (state: RootState) =>
-  state.orders.licenses.filter((license) => license.buyerId === buyerId);
+export const selectLicensesByBuyer = (targetBuyerId: string) => (state: RootState) =>
+  state.orders.licenses.filter((license) => license.buyerId === targetBuyerId);
 
 export const selectLicensesByProducer = (producerDisplayName: string) => (state: RootState) =>
   state.orders.licenses.filter(
