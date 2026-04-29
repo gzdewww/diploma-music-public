@@ -1,5 +1,5 @@
-import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
+import { mapQueryError } from '@/shared/api/error';
 import { env } from '@/shared/config/env';
 import { clearSession, setSession, startSessionBootstrap } from '@/entities/session/model/session.slice';
 import type { SessionUser } from '@/entities/session/model/session.types';
@@ -39,12 +39,13 @@ export const sessionApi = baseApi.injectEndpoints({
         }
 
         const result = await fetchWithBQ({ url: '/api/auth/session', credentials: 'include' });
-        if (result.error) {
-          if ((result.error as FetchBaseQueryError).status === 401) {
+        const queryError = mapQueryError(result);
+        if (queryError) {
+          if (result.error?.status === 401) {
             api.dispatch(clearSession());
             return { data: null };
           }
-          return { error: result.error as FetchBaseQueryError };
+          return queryError;
         }
 
         const payload = result.data as SessionEnvelope;
@@ -63,9 +64,8 @@ export const sessionApi = baseApi.injectEndpoints({
           body: arg,
         });
 
-        if (result.error) {
-          return { error: result.error as FetchBaseQueryError };
-        }
+        const queryError = mapQueryError(result);
+        if (queryError) return queryError;
 
         return { data: undefined };
       },
@@ -81,9 +81,8 @@ export const sessionApi = baseApi.injectEndpoints({
           body: arg,
         });
 
-        if (result.error) {
-          return { error: result.error as FetchBaseQueryError };
-        }
+        const queryError = mapQueryError(result);
+        if (queryError) return queryError;
 
         const payload = result.data as SessionEnvelope;
         api.dispatch(setSession(payload.data.user));
@@ -94,9 +93,8 @@ export const sessionApi = baseApi.injectEndpoints({
     beginOAuthLogin: builder.query<string, 'google' | 'vk'>({
       async queryFn(provider, _api, _extra, fetchWithBQ) {
         const result = await fetchWithBQ({ url: `/api/auth/login/${provider}` });
-        if (result.error) {
-          return { error: result.error as FetchBaseQueryError };
-        }
+        const queryError = mapQueryError(result);
+        if (queryError) return queryError;
 
         const payload = result.data as LoginResponse;
         return { data: payload.data.authorizationUrl };
