@@ -161,3 +161,9 @@ Frontend по умолчанию обращается к backend через `FRO
 - FR-PLR-05 | Управление | Горячие клавиши | Поддержка базовых горячих клавиш в рамках веб-интерфейса: Пробел для Play/Pause, клавиши со стрелками для регулировки громкости и перемотки. | Приоритет P2
 
 </details>
+
+## Backend architecture governance
+
+- Target architecture document: `docs/backend-architecture-target.md`
+- Legacy migration map and endpoint migration plan: `docs/legacy-migration-map.md`
+- PR checklist with architecture gates: `.github/pull_request_template.md`
