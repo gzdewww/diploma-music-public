@@ -11,6 +11,6 @@ export interface SessionUser {
 }
 
 export interface SessionState {
-  status: 'anonymous' | 'authenticated';
+  status: 'loading' | 'anonymous' | 'authenticated';
   user: SessionUser | null;
 }
