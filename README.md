@@ -43,6 +43,17 @@ Frontend по умолчанию обращается к backend через `FRO
 Backend внутри контейнера слушает порт `8080`, а на хост проброшен `8081` (маппинг `8081:8080` в `docker-compose.yml`).
 
 
+### Последовательность готовности сервисов
+
+При `docker compose up --build` запуск и готовность происходят по цепочке:
+
+1. `db` стартует первым и должен перейти в `healthy` (проверка `pg_isready`).
+2. `backend` стартует только после `db: healthy`, выполняет инициализацию (включая миграции) и должен перейти в `healthy` по `GET http://localhost:8080/actuator/health` внутри контейнера.
+3. `frontend` стартует только после `backend: healthy` (`depends_on.condition: service_healthy`).
+
+Таким образом, frontend не поднимается, пока backend не начнёт успешно отвечать на health endpoint.
+
+
 ## Backend compatibility matrix
 
 | Boot version | Java version | Maven wrapper |
