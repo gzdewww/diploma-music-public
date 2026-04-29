@@ -6,7 +6,7 @@ import type { PurchaseOrder } from '@/entities/order/model/order.types';
 
 export type CheckoutProducerCreditPayload = { producerId: string; amount: number; note?: string };
 export type CheckoutPayload = {
-  buyerId: string;
+  targetBuyerId: string;
   total: number;
   producerCredits?: CheckoutProducerCreditPayload[];
 };
@@ -14,7 +14,11 @@ export type CheckoutPayload = {
 export const ordersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     checkout: builder.mutation<PurchaseOrder, CheckoutPayload>({
-      query: (body) => ({ url: '/api/orders/checkout', method: 'POST', body }),
+      query: ({ targetBuyerId, ...rest }) => ({
+        url: '/api/orders/checkout',
+        method: 'POST',
+        body: { buyerId: targetBuyerId, ...rest },
+      }),
       transformResponse: (response: ApiEnvelope<PurchaseOrder>) => response.data,
     }),
     getOrders: builder.query<PurchaseOrder[], TargetBuyerQueryArg | void>({
