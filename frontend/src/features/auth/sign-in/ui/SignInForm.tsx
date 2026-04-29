@@ -11,6 +11,7 @@ import {
 } from '@/entities/session/api/session.api';
 import { setSession } from '@/entities/session/model/session.slice';
 import type { AppRole } from '@/entities/session/model/session.types';
+import { getErrorMessage } from '@/shared/api/error';
 import { env } from '@/shared/config/env';
 import { Button } from '@/shared/ui/button/Button';
 import { Input } from '@/shared/ui/input/Input';
@@ -65,16 +66,7 @@ const demoRoleOptions: Array<{ role: AppRole; label: string; email: string; disp
 
 const isRegisterForm = (values: FormValues): values is RegisterFormValues => 'confirmPassword' in values;
 
-const resolveAuthError = (error: unknown) => {
-  if (typeof error === 'object' && error && 'data' in error) {
-    const data = (error as { data?: { message?: string } }).data;
-    if (data?.message) {
-      return data.message;
-    }
-  }
-
-  return 'Не удалось завершить вход. Попробуйте ещё раз.';
-};
+const resolveAuthError = (error: unknown) => getErrorMessage(error, 'Не удалось завершить вход. Попробуйте ещё раз.');
 
 export const SignInForm = ({ mode }: SignInFormProps) => {
   const isMockMode = env.useLocalData && import.meta.env.DEV;

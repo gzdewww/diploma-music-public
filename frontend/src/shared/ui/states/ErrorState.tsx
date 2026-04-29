@@ -1,17 +1,21 @@
-﻿import { Button } from '@/shared/ui/button/Button';
+﻿import { getErrorMessage } from '@/shared/api/error';
+import { Button } from '@/shared/ui/button/Button';
 
 interface ErrorStateProps {
   message?: string;
+  error?: unknown;
   onRetry?: () => void;
 }
 
 export const ErrorState = ({
   message = 'Не удалось загрузить данные',
+  error,
   onRetry,
 }: ErrorStateProps) => {
+  const resolvedMessage = error ? getErrorMessage(error, message) : message;
   return (
     <div className='panel error-state'>
-      <strong>{message}</strong>
+      <strong>{resolvedMessage}</strong>
       <p>Проверьте соединение и повторите попытку.</p>
       {onRetry ? <Button onClick={onRetry}>Повторить</Button> : null}
     </div>
