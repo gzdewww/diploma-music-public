@@ -65,7 +65,7 @@ class LicenseEntity {
 }
 
 interface LicenseRepository extends JpaRepository<LicenseEntity, String> {}
-record LicenseDto(
+record LicenseResponse(
     String id,
     String orderId,
     String buyerId,
@@ -79,7 +79,7 @@ record LicenseDto(
     String rightsText
 ) {}
 record LicenseAccessRequest(String licenseId, String buyerId) {}
-record LicenseAccessDto(String licenseFileUrl, String packageManifestUrl, String expiresAt) {}
+record LicenseAccessResponse(String licenseFileUrl, String packageManifestUrl, String expiresAt) {}
 
 @Service
 class LicensesService {
@@ -97,28 +97,28 @@ class LicensesService {
         this.urlTtlSeconds = urlTtlSeconds;
     }
 
-    List<LicenseDto> list(String buyerId) {
+    List<LicenseResponse> list(String buyerId) {
         return repo.findAll().stream().filter(l -> l.buyerId.equals(buyerId)).map(this::toDto).toList();
     }
 
-    LicenseDto issue(LicenseDto dto) {
+    LicenseResponse issue(LicenseResponse request) {
         LicenseEntity e = new LicenseEntity();
         e.id = UUID.randomUUID().toString();
-        e.orderId = dto.orderId();
-        e.buyerId = dto.buyerId();
-        e.trackId = dto.trackId();
-        e.licenseType = dto.licenseType();
-        e.price = dto.price();
+        e.orderId = request.orderId();
+        e.buyerId = request.buyerId();
+        e.trackId = request.trackId();
+        e.licenseType = request.licenseType();
+        e.price = request.price();
         e.issuedAt = OffsetDateTime.now();
-        e.buyerDisplayName = dto.buyerDisplayName();
-        e.producerDisplayName = dto.producerDisplayName();
-        e.trackTitle = dto.trackTitle();
-        e.rightsText = dto.rightsText();
+        e.buyerDisplayName = request.buyerDisplayName();
+        e.producerDisplayName = request.producerDisplayName();
+        e.trackTitle = request.trackTitle();
+        e.rightsText = request.rightsText();
         repo.save(e);
         return toDto(e);
     }
 
-    LicenseAccessDto createDownloadLinks(LicenseAccessRequest request, String baseUrl) {
+    LicenseAccessResponse createDownloadLinks(LicenseAccessRequest request, String baseUrl) {
         LicenseEntity license = repo.findById(request.licenseId())
             .filter(l -> l.buyerId.equals(request.buyerId()))
             .orElseThrow(() -> new IllegalArgumentException("License not found or buyer mismatch"));
@@ -127,7 +127,7 @@ class LicensesService {
 
         long expiresAt = Instant.now().plusSeconds(urlTtlSeconds).getEpochSecond();
         String token = buildToken(license.id, license.buyerId, expiresAt);
-        return new LicenseAccessDto(
+        return new LicenseAccessResponse(
             baseUrl + "/api/licenses/download/" + token,
             baseUrl + "/api/licenses/package/" + token,
             OffsetDateTime.ofInstant(Instant.ofEpochSecond(expiresAt), OffsetDateTime.now().getOffset()).toString()
@@ -192,8 +192,8 @@ class LicensesService {
             .body(new ByteArrayResource(data));
     }
 
-    private LicenseDto toDto(LicenseEntity l) {
-        return new LicenseDto(
+    private LicenseResponse toDto(LicenseEntity l) {
+        return new LicenseResponse(
             l.id,
             l.orderId,
             l.buyerId,
@@ -298,7 +298,7 @@ class LicensesController {
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN, AppRole.MODERATOR})
-    ApiResponse<List<LicenseDto>> list(
+    ApiResponse<List<LicenseResponse>> list(
         @CurrentSessionPrincipal SessionPrincipal principal,
         @io.swagger.v3.oas.annotations.Parameter(description = "Canonical buyer selector. Use targetBuyerId.")
         @RequestParam(required = false) String targetBuyerId,
@@ -310,11 +310,19 @@ class LicensesController {
 
     @PostMapping
     @AllowedRoles({AppRole.ADMIN, AppRole.PRODUCER})
-    ApiResponse<LicenseDto> issue(@RequestBody LicenseDto dto) { return new ApiResponse<>(service.issue(dto)); }
+    ApiResponse<LicenseResponse> issue(@RequestBody LicenseResponse request) { return new ApiResponse<>(service.issue(request)); }
 
     @PostMapping("/access-link")
+    @Deprecated(forRemoval = false)
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
-    ApiResponse<LicenseAccessDto> createAccessLink(@RequestBody LicenseAccessRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
+    ApiResponse<LicenseAccessResponse> createAccessLink(@RequestBody LicenseAccessRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
+        String baseUrl = httpRequest.getScheme() + "://" + httpRequest.getServerName() + (httpRequest.getServerPort() > 0 ? ":" + httpRequest.getServerPort() : "");
+        return new ApiResponse<>(service.createDownloadLinks(request, baseUrl));
+    }
+
+    @PostMapping("/access-links")
+    @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
+    ApiResponse<LicenseAccessResponse> createAccessLinks(@RequestBody LicenseAccessRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         String baseUrl = httpRequest.getScheme() + "://" + httpRequest.getServerName() + (httpRequest.getServerPort() > 0 ? ":" + httpRequest.getServerPort() : "");
         return new ApiResponse<>(service.createDownloadLinks(request, baseUrl));
     }
