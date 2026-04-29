@@ -12,7 +12,7 @@ import org.diplom.backend.vo.UserVo;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Date;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -77,7 +77,7 @@ public class UserServiceImpl implements UserService {
         if (upUser.getLastUpdatedAt() != null) {
             userVo.setLastUpdatedAt(upUser.getLastUpdatedAt());
         } else {
-            userVo.setLastUpdatedAt(new Date());
+            userVo.setLastUpdatedAt(OffsetDateTime.now());
         }
         if (upUser.getRole() != null && upUser.getRole().getId() != null) {
             userVo.setRole(roleService.getRoleById(upUser.getRole().getId()));

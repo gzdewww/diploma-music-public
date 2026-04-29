@@ -9,9 +9,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.OffsetDateTime;
 
-//todo: добавить avatarUrl
 @Entity
 @Table(name = "user_table")
 @AllArgsConstructor
@@ -44,10 +43,10 @@ public class User {
     private BigDecimal tokenBalance;
 
     @Column(nullable = false, columnDefinition = "timestamp(6) without time zone default current_timestamp")
-    private Date createdAt;
+    private OffsetDateTime createdAt;
 
     @Column(nullable = false, columnDefinition = "timestamp(6) without time zone default current_timestamp")
-    private Date lastUpdatedAt;
+    private OffsetDateTime lastUpdatedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "role_id", nullable = false)
