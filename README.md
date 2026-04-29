@@ -40,6 +40,9 @@ docker compose down -v
 
 Frontend по умолчанию обращается к backend через `FRONTEND_API_URL=/api`, а nginx внутри контейнера проксирует `/api` на `BACKEND_UPSTREAM=http://backend:8080/`.
 
+Backend внутри контейнера слушает порт `8080`, а на хост проброшен `8081` (маппинг `8081:8080` в `docker-compose.yml`).
+
+
 ## Backend compatibility matrix
 
 | Boot version | Java version | Maven wrapper |
