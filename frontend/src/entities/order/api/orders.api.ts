@@ -1,5 +1,7 @@
 import { baseApi } from '@/shared/api/baseApi';
 import type { ApiEnvelope } from '@/shared/api/types';
+import { buildTargetBuyerQuery } from '@/shared/api/targetBuyerQuery';
+import type { TargetBuyerQueryArg } from '@/shared/api/targetBuyerQuery';
 import type { PurchaseOrder } from '@/entities/order/model/order.types';
 
 export type CheckoutProducerCreditPayload = { producerId: string; amount: number; note?: string };
@@ -15,8 +17,8 @@ export const ordersApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/api/orders/checkout', method: 'POST', body }),
       transformResponse: (response: ApiEnvelope<PurchaseOrder>) => response.data,
     }),
-    getOrders: builder.query<PurchaseOrder[], string>({
-      query: (buyerId) => `/api/orders?buyerId=${buyerId}`,
+    getOrders: builder.query<PurchaseOrder[], TargetBuyerQueryArg | void>({
+      query: (arg) => buildTargetBuyerQuery('/api/orders', arg),
       transformResponse: (response: ApiEnvelope<PurchaseOrder[]>) => response.data,
     }),
   }),
