@@ -22,6 +22,15 @@
 
 .input,
 .select,
+/* Style-guide: keyboard focus indicators
+   - Visible focus ring only for keyboard/navigation focus via :focus-visible.
+   - Mouse/pointer focus should not render an extra ring. */
+.input:focus:not(:focus-visible),
+.select:focus:not(:focus-visible),
+.textarea:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+
 .textarea {
   inline-size: 100%;
   min-block-size: var(--control-size);
@@ -43,9 +52,9 @@
   border-color: var(--color-border-soft);
 }
 
-.input:focus,
-.select:focus,
-.textarea:focus {
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 0.1875rem var(--focus-ring);
   background: color-mix(in srgb, var(--color-surface-soft) 82%, rgb(var(--dynamic-soft-rgb)) 18%);
@@ -73,6 +82,17 @@
     color var(--motion-fast) var(--easing-standard),
     opacity var(--motion-fast) var(--easing-standard),
     box-shadow var(--motion-fast) var(--easing-standard);
+}
+
+.button:focus-visible,
+.action-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 0.1875rem var(--focus-ring);
+}
+
+.button:focus:not(:focus-visible),
+.action-link:focus:not(:focus-visible) {
+  box-shadow: none;
 }
 
 .button:hover:not(:disabled) {
