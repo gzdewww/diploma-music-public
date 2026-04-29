@@ -1,5 +1,7 @@
-﻿export interface ApiErrorPayload {
+﻿export interface ApiErrorDto {
+  code: string;
   message: string;
+  details?: unknown;
 }
 
 export interface ApiEnvelope<T> {

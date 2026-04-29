@@ -1,4 +1,4 @@
-﻿import { getErrorMessage } from '@/shared/api/error';
+﻿import { getTypedErrorMessage } from '@/shared/api/error';
 import { Button } from '@/shared/ui/button/Button';
 
 interface ErrorStateProps {
@@ -12,7 +12,7 @@ export const ErrorState = ({
   error,
   onRetry,
 }: ErrorStateProps) => {
-  const resolvedMessage = error ? getErrorMessage(error, message) : message;
+  const resolvedMessage = error ? getTypedErrorMessage(error, message) : message;
   return (
     <div className='panel error-state'>
       <strong>{resolvedMessage}</strong>

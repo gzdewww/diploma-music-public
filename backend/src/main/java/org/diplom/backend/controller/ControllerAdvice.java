@@ -70,14 +70,13 @@ public class ControllerAdvice {
             return new ResponseEntity<>(new ApiErrorResponse(
                 CONFLICT_ERROR_CODE,
                 "Запись с такими данными уже существует.",
-                correlationId,
-                Map.of("conflictType", "UNIQUE_CONSTRAINT")
+                Map.of("conflictType", "UNIQUE_CONSTRAINT", "correlationId", correlationId)
             ), HttpStatus.BAD_REQUEST);
         }
         return new ResponseEntity<>(new ApiErrorResponse(
             SQL_ERROR_CODE,
             "Ошибка при обработке запроса. Попробуйте позже.",
-            correlationId
+            Map.of("correlationId", correlationId)
         ), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
@@ -94,7 +93,7 @@ public class ControllerAdvice {
         return new ResponseEntity<>(new ApiErrorResponse(
             INTERNAL_ERROR_CODE,
             "Конфликт при обновлении данных. Обновите страницу и повторите попытку.",
-            correlationId
+            Map.of("correlationId", correlationId)
         ), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
@@ -105,7 +104,7 @@ public class ControllerAdvice {
         return new ResponseEntity<>(new ApiErrorResponse(
             INTERNAL_ERROR_CODE,
             "Внутренняя ошибка сервера. Попробуйте позже.",
-            correlationId
+            Map.of("correlationId", correlationId)
         ), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }
