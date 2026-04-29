@@ -13,6 +13,10 @@ export const RouteGuard = ({ allowedRoles }: RouteGuardProps) => {
   const role = useAppSelector(selectSessionRole);
   const location = useLocation();
 
+  if (sessionStatus === 'loading') {
+    return null;
+  }
+
   if (sessionStatus === 'anonymous') {
     return <Navigate to='/login' replace state={{ from: location.pathname }} />;
   }

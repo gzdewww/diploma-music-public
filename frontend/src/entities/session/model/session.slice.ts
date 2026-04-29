@@ -2,7 +2,7 @@
 import type { SessionState, SessionUser } from '@/entities/session/model/session.types';
 
 const initialState: SessionState = {
-  status: 'anonymous',
+  status: 'loading',
   user: null,
 };
 
@@ -16,6 +16,10 @@ export const sessionSlice = createSlice({
   name: 'session',
   initialState,
   reducers: {
+    startSessionBootstrap: (state) => {
+      state.status = 'loading';
+      state.user = null;
+    },
     setSession: (state, action: PayloadAction<SessionUser>) => {
       state.status = 'authenticated';
       state.user = action.payload;
@@ -55,10 +59,10 @@ export const sessionSlice = createSlice({
 });
 
 export const {
+  startSessionBootstrap,
   setSession,
   clearSession,
   updateTokenBalance,
   changeTokenBalanceBy,
   updateSessionUserProfile,
 } = sessionSlice.actions;
-

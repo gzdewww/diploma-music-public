@@ -5,14 +5,12 @@ import type { ModerationState } from '@/entities/moderation/model/moderation.typ
 import type { NotificationsState } from '@/entities/notification/model/notification.types';
 import type { OrderState } from '@/entities/order/model/order.types';
 import type { PlayerState } from '@/entities/player/model/player.slice';
-import type { SessionState } from '@/entities/session/model/session.types';
 import type { SubscriptionState } from '@/entities/subscription/model/subscription.types';
 import type { UserProfilesState } from '@/entities/user/model/userProfile.types';
 
 const STORAGE_KEY = 'diploma_music_frontend_state';
 
 interface PersistedState {
-  session: SessionState;
   cart: CartState;
   player: Pick<PlayerState, 'volume'>;
   engagement: EngagementState;
@@ -39,6 +37,10 @@ export const loadState = (): Partial<PersistedState> | undefined => {
       parsed.player = {
         volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.7,
       };
+    }
+
+    if ('session' in parsed) {
+      delete (parsed as Partial<PersistedState> & { session?: unknown }).session;
     }
 
     return parsed;

@@ -80,7 +80,6 @@ export const store = configureStore({
 
 store.subscribe(() => {
   saveState({
-    session: store.getState().session,
     cart: store.getState().cart,
     player: {
       volume: store.getState().player.volume,

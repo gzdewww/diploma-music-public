@@ -1,7 +1,7 @@
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
 import { env } from '@/shared/config/env';
-import { clearSession, setSession } from '@/entities/session/model/session.slice';
+import { clearSession, setSession, startSessionBootstrap } from '@/entities/session/model/session.slice';
 import type { SessionUser } from '@/entities/session/model/session.types';
 
 interface SessionEnvelope {
@@ -31,7 +31,10 @@ export const sessionApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     fetchSession: builder.query<SessionUser | null, void>({
       async queryFn(_arg, api, _extra, fetchWithBQ) {
+        api.dispatch(startSessionBootstrap());
+
         if (env.useLocalData && import.meta.env.DEV) {
+          api.dispatch(clearSession());
           return { data: null };
         }
 
