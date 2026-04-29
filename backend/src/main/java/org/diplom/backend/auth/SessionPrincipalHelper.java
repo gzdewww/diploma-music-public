@@ -20,6 +20,13 @@ public final class SessionPrincipalHelper {
         return principalId(principal);
     }
 
+    public static String resolveCanonicalTargetBuyerId(String targetBuyerId, String targetUserId) {
+        if (targetBuyerId != null && !targetBuyerId.isBlank()) {
+            return targetBuyerId;
+        }
+        return targetUserId;
+    }
+
     public static String requireAdminTarget(String targetId) {
         if (targetId == null || targetId.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "targetUserId is required");
