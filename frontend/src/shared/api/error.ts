@@ -47,7 +47,7 @@ export const normalizeApiError = (error: FetchBaseQueryError): NormalizedApiErro
 export const toQueryError = (error: FetchBaseQueryError): FetchBaseQueryError => ({
   ...error,
   data: normalizeApiError(error),
-});
+} as FetchBaseQueryError);
 
 export const getErrorMessage = (error: unknown, fallback = DEFAULT_MESSAGE) => {
   if (!isRecord(error)) return fallback;
@@ -80,5 +80,5 @@ export const mapQueryError = <T>(
   result: QueryReturnValue<T, FetchBaseQueryError>,
 ): QueryReturnValue<T, FetchBaseQueryError> | null => {
   if (!result.error) return null;
-  return { error: toQueryError(result.error) };
+  return { error: toQueryError(result.error), meta: undefined };
 };
