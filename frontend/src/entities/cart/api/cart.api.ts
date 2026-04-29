@@ -1,11 +1,13 @@
 import { baseApi } from '@/shared/api/baseApi';
 import type { ApiEnvelope } from '@/shared/api/types';
+import { buildTargetBuyerQuery } from '@/shared/api/targetBuyerQuery';
+import type { TargetBuyerQueryArg } from '@/shared/api/targetBuyerQuery';
 import type { CartItem } from '@/entities/cart/model/cart.types';
 
 export const cartApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getCart: builder.query<CartItem[], string>({
-      query: (buyerId) => `/api/cart?buyerId=${buyerId}`,
+    getCart: builder.query<CartItem[], TargetBuyerQueryArg | void>({
+      query: (arg) => buildTargetBuyerQuery('/api/cart', arg),
       transformResponse: (response: ApiEnvelope<CartItem[]>) => response.data,
     }),
     addCartItem: builder.mutation<CartItem, CartItem>({
@@ -15,3 +17,5 @@ export const cartApi = baseApi.injectEndpoints({
     }),
   }),
 });
+
+export const { useGetCartQuery, useAddCartItemMutation } = cartApi;
