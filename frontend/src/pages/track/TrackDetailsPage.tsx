@@ -61,7 +61,7 @@ export const TrackDetailsPage = () => {
 
   const track = trackQuery.data;
   const isCurrentTrackPlaying =
-    Boolean(track) &&
+    track != null &&
     playerState.currentTrack?.id === track.id &&
     playerState.status === 'playing';
 
