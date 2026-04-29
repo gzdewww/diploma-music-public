@@ -4,17 +4,17 @@ import { env } from '@/shared/config/env';
 import { clearSession, setSession, startSessionBootstrap } from '@/entities/session/model/session.slice';
 import type { SessionUser } from '@/entities/session/model/session.types';
 
-interface SessionEnvelope {
-  data: {
-    user: SessionUser;
-  };
+interface ApiResponse<T> {
+  data: T;
 }
 
-interface LoginResponse {
-  data: {
-    authorizationUrl: string;
-  };
-}
+type SessionEnvelope = ApiResponse<{
+  user: SessionUser;
+}>;
+
+type LoginResponse = ApiResponse<{
+  authorizationUrl: string;
+}>;
 
 interface LocalLoginRequest {
   email: string;

@@ -5,9 +5,10 @@ import jakarta.validation.ConstraintViolationException;
 import java.sql.SQLException;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import org.diplom.backend.auth.AuthException;
+import org.diplom.backend.common.ApiErrorResponse;
 import org.diplom.backend.exception.IncorrectFormatException;
 import org.diplom.backend.exception.RequiredParameterNotFoundException;
-import org.diplom.backend.vo.ExceptionResponseVo;
 import org.hibernate.StaleObjectStateException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,46 +24,52 @@ public class ControllerAdvice {
         IncorrectFormatException.class,
         ConstraintViolationException.class
     })
-    public ResponseEntity<ExceptionResponseVo> baseBadRequest(Exception exception) {
-        return new ResponseEntity<>(new ExceptionResponseVo(exception.getMessage()), HttpStatus.BAD_REQUEST);
+    public ResponseEntity<ApiErrorResponse> baseBadRequest(Exception exception) {
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getMessage()), HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ExceptionResponseVo> invalidBody(MethodArgumentNotValidException exception) {
+    public ResponseEntity<ApiErrorResponse> invalidBody(MethodArgumentNotValidException exception) {
         String message = exception.getBindingResult()
             .getFieldErrors()
             .stream()
             .map(error -> error.getField() + ": " + error.getDefaultMessage())
             .collect(Collectors.joining("; "));
-        return new ResponseEntity<>(new ExceptionResponseVo(message), HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(new ApiErrorResponse(message), HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ExceptionResponseVo> responseStatus(ResponseStatusException exception) {
-        return new ResponseEntity<>(new ExceptionResponseVo(exception.getReason()), exception.getStatusCode());
+    public ResponseEntity<ApiErrorResponse> responseStatus(ResponseStatusException exception) {
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getReason()), exception.getStatusCode());
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
-    public ResponseEntity<ExceptionResponseVo> entityNotFound(EntityNotFoundException exception) {
-        return new ResponseEntity<>(new ExceptionResponseVo(exception.getMessage()), HttpStatus.NOT_FOUND);
+    public ResponseEntity<ApiErrorResponse> entityNotFound(EntityNotFoundException exception) {
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getMessage()), HttpStatus.NOT_FOUND);
     }
 
     @ExceptionHandler(SQLException.class)
-    public ResponseEntity<ExceptionResponseVo> sqlException(Exception exception) {
+    public ResponseEntity<ApiErrorResponse> sqlException(Exception exception) {
         if (StringUtils.containsIgnoreCase(exception.getMessage(), "duplicate key value violates unique constraint")) {
             String details = exception.getMessage().substring(exception.getMessage().indexOf("Подробности:"));
-            return new ResponseEntity<>(new ExceptionResponseVo("Нарушено ограничение уникальности. " + details), HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(new ApiErrorResponse("Нарушено ограничение уникальности. " + details), HttpStatus.BAD_REQUEST);
         }
-        return new ResponseEntity<>(new ExceptionResponseVo(exception.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<ApiErrorResponse> auth(AuthException exception) {
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getMessage()), exception.getStatus());
     }
 
     @ExceptionHandler(StaleObjectStateException.class)
-    public ResponseEntity<ExceptionResponseVo> staleObjectState(StaleObjectStateException exception) {
-        return new ResponseEntity<>(new ExceptionResponseVo(exception.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+    public ResponseEntity<ApiErrorResponse> staleObjectState(StaleObjectStateException exception) {
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ExceptionResponseVo> unexpected(Exception exception) {
-        return new ResponseEntity<>(new ExceptionResponseVo(exception.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+    public ResponseEntity<ApiErrorResponse> unexpected(Exception exception) {
+        return new ResponseEntity<>(new ApiErrorResponse(exception.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }

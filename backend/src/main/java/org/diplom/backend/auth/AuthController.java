@@ -24,8 +24,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody AuthDtos.LocalRegisterRequest request) {
-        try {
+    public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody AuthDtos.LocalRegisterRequest request) {
             AuthUser user = authUserService.registerLocal(request);
             notificationsService.createAndDispatch(
                 user.getId().toString(),
@@ -34,43 +33,36 @@ public class AuthController {
                 "Добро пожаловать в Diploma Music. Ваш аккаунт успешно создан.",
                 "/profile"
             );
-            return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>(user.getId().toString()));
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(ex.getMessage());
-        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>(user.getId().toString()));
     }
 
     @PostMapping("/local-login")
-    public ResponseEntity<?> localLogin(@Valid @RequestBody AuthDtos.LocalLoginRequest request) {
-        try {
-            SessionPrincipal principal = authUserService.authenticateLocal(request);
-            return buildAuthenticatedResponse(principal);
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ex.getMessage());
-        }
+    public ResponseEntity<ApiResponse<AuthDtos.SessionResponse>> localLogin(@Valid @RequestBody AuthDtos.LocalLoginRequest request) {
+        SessionPrincipal principal = authUserService.authenticateLocal(request);
+        return buildAuthenticatedResponse(principal);
     }
 
     @GetMapping("/login/{provider}")
     public ResponseEntity<ApiResponse<AuthDtos.OauthLoginLinkResponse>> login(@PathVariable String provider) {
         String providerId = provider.trim().toLowerCase();
         if (!("google".equals(providerId) || "vk".equals(providerId))) {
-            return ResponseEntity.badRequest().build();
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Unsupported OAuth provider: " + providerId);
         }
         return ResponseEntity.ok(new ApiResponse<>(new AuthDtos.OauthLoginLinkResponse("/oauth2/authorization/" + providerId)));
     }
 
     @GetMapping("/callback")
-    public ResponseEntity<?> callback(Authentication authentication) {
+    public ResponseEntity<ApiResponse<AuthDtos.SessionResponse>> callback(Authentication authentication) {
         if (authentication == null || !(authentication.getPrincipal() instanceof SessionPrincipal principal)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            throw new UnauthenticatedSessionException();
         }
         return ResponseEntity.ok(new ApiResponse<>(new AuthDtos.SessionResponse(authUserService.toSessionUserDto(principal))));
     }
 
     @GetMapping("/session")
-    public ResponseEntity<?> session(Authentication authentication) {
+    public ResponseEntity<ApiResponse<AuthDtos.SessionResponse>> session(Authentication authentication) {
         if (authentication == null || !(authentication.getPrincipal() instanceof SessionPrincipal principal)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            throw new UnauthenticatedSessionException();
         }
         return ResponseEntity.ok(new ApiResponse<>(new AuthDtos.SessionResponse(authUserService.toSessionUserDto(principal))));
     }
