@@ -1,0 +1,13 @@
+# Dependencies / build artifacts
+node_modules/
+dist/
+
+# VCS / IDE
+.git
+.idea
+
+# Test artifacts
+coverage/
+playwright-report/
+test-results/
+*.log

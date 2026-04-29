@@ -1,0 +1,15 @@
+# Build output
+target/
+
+# VCS / IDE
+.git
+.idea
+*.iml
+
+# Local data and logs
+*.log
+*.data
+*.sqlite
+*.sqlite3
+data/
+logs/
