@@ -23,7 +23,7 @@ public class AuthUserService {
     public AuthUser registerLocal(AuthDtos.LocalRegisterRequest request) {
         String email = normalizeEmail(request.email());
         authUserRepository.findByEmailIgnoreCase(email).ifPresent((user) -> {
-            throw new IllegalArgumentException("Email is already registered");
+            throw new EmailAlreadyRegisteredException();
         });
 
         AuthUser user = new AuthUser();
@@ -38,10 +38,10 @@ public class AuthUserService {
 
     public SessionPrincipal authenticateLocal(AuthDtos.LocalLoginRequest request) {
         AuthUser user = authUserRepository.findByEmailIgnoreCase(normalizeEmail(request.email()))
-            .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+            .orElseThrow(InvalidCredentialsException::new);
 
         if (user.getPasswordHash() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid email or password");
+            throw new InvalidCredentialsException();
         }
 
         return toPrincipal(user);
@@ -68,7 +68,7 @@ public class AuthUserService {
 
     public SessionPrincipal loadPrincipal(UUID userId) {
         AuthUser user = authUserRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException("Session user was not found"));
+            .orElseThrow(UnauthenticatedSessionException::new);
         return toPrincipal(user);
     }
 
