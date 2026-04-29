@@ -9,11 +9,12 @@ import org.springframework.data.jpa.repository.JpaRepository; import org.springf
 
 @Entity @Table(name="subscriptions") class SubscriptionEntity { @Id public String id; public String buyerId; public String producerId; public OffsetDateTime createdAt; }
 interface SubscriptionRepository extends JpaRepository<SubscriptionEntity,String>{}
-record SubscriptionDto(String id,String buyerId,String producerId,String createdAt){}
+record SubscriptionResponse(String id,String buyerId,String producerId,String createdAt){}
+record SubscriptionCreateRequest(String buyerId,String producerId){}
 
 @Service class SubscriptionsService { private final SubscriptionRepository repo; SubscriptionsService(SubscriptionRepository repo){this.repo=repo;}
- List<SubscriptionDto> list(String buyerId){return repo.findAll().stream().filter(s->s.buyerId.equals(buyerId)).map(s->new SubscriptionDto(s.id,s.buyerId,s.producerId,s.createdAt.toString())).toList();}
- SubscriptionDto create(SubscriptionDto dto){SubscriptionEntity e=new SubscriptionEntity(); e.id=UUID.randomUUID().toString(); e.buyerId=dto.buyerId(); e.producerId=dto.producerId(); e.createdAt=OffsetDateTime.now(); repo.save(e); return new SubscriptionDto(e.id,e.buyerId,e.producerId,e.createdAt.toString());}}
+ List<SubscriptionResponse> list(String buyerId){return repo.findAll().stream().filter(s->s.buyerId.equals(buyerId)).map(s->new SubscriptionResponse(s.id,s.buyerId,s.producerId,s.createdAt.toString())).toList();}
+ SubscriptionResponse create(SubscriptionCreateRequest request){SubscriptionEntity e=new SubscriptionEntity(); e.id=UUID.randomUUID().toString(); e.buyerId=request.buyerId(); e.producerId=request.producerId(); e.createdAt=OffsetDateTime.now(); repo.save(e); return new SubscriptionResponse(e.id,e.buyerId,e.producerId,e.createdAt.toString());}}
 
 @RestController
 @RequestMapping("/api/subscriptions")
@@ -24,7 +25,7 @@ class SubscriptionsController {
 
     @GetMapping
     @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
-    ApiResponse<List<SubscriptionDto>> byBuyer(
+    ApiResponse<List<SubscriptionResponse>> byBuyer(
         @CurrentSessionPrincipal SessionPrincipal principal,
         @io.swagger.v3.oas.annotations.Parameter(description = "Canonical buyer selector. Use targetBuyerId.")
         @RequestParam(required = false) String targetBuyerId,
@@ -40,7 +41,7 @@ class SubscriptionsController {
 
     @PostMapping
     @AllowedRoles({AppRole.BUYER})
-    ApiResponse<SubscriptionDto> create(@RequestBody SubscriptionDto dto) {
-        return new ApiResponse<>(service.create(dto));
+    ApiResponse<SubscriptionResponse> create(@RequestBody SubscriptionCreateRequest request) {
+        return new ApiResponse<>(service.create(request));
     }
 }

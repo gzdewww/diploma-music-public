@@ -19,7 +19,7 @@ class LicensesControllerContractTest {
         LicensesController controller = new LicensesController(service);
         SessionPrincipal buyer = new SessionPrincipal(UUID.randomUUID(), "buyer@diplom.org", "Buyer", AppRole.BUYER, true);
         String buyerId = buyer.getId().toString();
-        when(service.list(buyerId)).thenReturn(List.of(new LicenseDto("1", "ord-1", buyerId, "track-1", "STANDARD", BigDecimal.TEN, "2026-01-01T00:00:00Z", "Buyer", "Producer", "Track", "rights")));
+        when(service.list(buyerId)).thenReturn(List.of(new LicenseResponse("1", "ord-1", buyerId, "track-1", "STANDARD", BigDecimal.TEN, "2026-01-01T00:00:00Z", "Buyer", "Producer", "Track", "rights")));
 
         var response = controller.list(buyer, null, null);
 

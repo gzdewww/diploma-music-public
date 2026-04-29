@@ -37,7 +37,14 @@ public class AuthController {
     }
 
     @PostMapping("/local-login")
+    @Deprecated(forRemoval = false)
     public ResponseEntity<ApiResponse<AuthDtos.SessionResponse>> localLogin(@Valid @RequestBody AuthDtos.LocalLoginRequest request) {
+        SessionPrincipal principal = authUserService.authenticateLocal(request);
+        return buildAuthenticatedResponse(principal);
+    }
+
+    @PostMapping("/login/local")
+    public ResponseEntity<ApiResponse<AuthDtos.SessionResponse>> localLoginCanonical(@Valid @RequestBody AuthDtos.LocalLoginRequest request) {
         SessionPrincipal principal = authUserService.authenticateLocal(request);
         return buildAuthenticatedResponse(principal);
     }
