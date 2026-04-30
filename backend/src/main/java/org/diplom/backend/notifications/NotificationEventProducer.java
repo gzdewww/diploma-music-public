@@ -1,12 +1,16 @@
 package org.diplom.backend.notifications;
 
 import org.diplom.backend.auth.AuthUserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
 class NotificationEventProducer {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationEventProducer.class);
 
     private final KafkaTemplate<String, MailNotificationEvent> kafkaTemplate;
     private final AuthUserRepository authUserRepository;
@@ -33,7 +37,16 @@ class NotificationEventProducer {
                 notification.actionPath(),
                 notification.createdAt()
             );
-            kafkaTemplate.send(topic, notification.userId(), event);
+            try {
+                kafkaTemplate.send(topic, notification.userId(), event)
+                    .whenComplete((result, ex) -> {
+                        if (ex != null) {
+                            log.warn("Unable to publish mail notification {} to Kafka topic {}", notification.id(), topic, ex);
+                        }
+                    });
+            } catch (RuntimeException ex) {
+                log.warn("Unable to publish mail notification {} to Kafka topic {}", notification.id(), topic, ex);
+            }
         });
     }
 }
