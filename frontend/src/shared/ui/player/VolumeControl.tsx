@@ -1,4 +1,4 @@
-﻿import { type CSSProperties, useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { IoVolumeHigh, IoVolumeLow, IoVolumeMute } from 'react-icons/io5';
 import { cn } from '@/shared/lib/cn';
 import { IconActionButton } from '@/shared/ui/button/IconActionButton';
@@ -14,6 +14,8 @@ const clamp = (value: number) => {
 };
 
 export const VolumeControl = ({ volume, onVolumeChange, className }: VolumeControlProps) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const lastNonZeroVolumeRef = useRef(0.7);
 
   useEffect(() => {
@@ -21,6 +23,32 @@ export const VolumeControl = ({ volume, onVolumeChange, className }: VolumeContr
       lastNonZeroVolumeRef.current = volume;
     }
   }, [volume]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !popoverRef.current?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
   const safeVolume = clamp(volume);
   const isMuted = safeVolume <= 0.001;
@@ -41,17 +69,32 @@ export const VolumeControl = ({ volume, onVolumeChange, className }: VolumeContr
   };
 
   return (
-    <div className={cn('volume-popover', className)} style={volumeStyle}>
+    <div
+      ref={popoverRef}
+      className={cn('volume-popover', isOpen && 'volume-popover--open', className)}
+      style={volumeStyle}
+    >
       <IconActionButton
         className='volume-popover__trigger'
         variant='ghost'
         icon={icon}
-        label={isMuted ? 'Включить звук' : 'Отключить звук'}
+        label={isOpen ? 'Скрыть громкость' : 'Настроить громкость'}
         showTooltip={false}
-        onClick={handleToggleMute}
+        aria-haspopup='dialog'
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((previous) => !previous)}
       />
 
       <div className='volume-popover__panel' role='group' aria-label='Регулировка громкости'>
+        <IconActionButton
+          className='volume-popover__mute-toggle'
+          variant='ghost'
+          icon={icon}
+          label={isMuted ? 'Включить звук' : 'Отключить звук'}
+          showTooltip={false}
+          onClick={handleToggleMute}
+        />
+
         <input
           className='volume-popover__slider'
           type='range'
@@ -66,4 +109,3 @@ export const VolumeControl = ({ volume, onVolumeChange, className }: VolumeContr
     </div>
   );
 };
-

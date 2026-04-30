@@ -199,7 +199,8 @@
   color: rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb)));
 }
 
-.button--like-counter {
+.button--like-counter,
+.button--favorite-counter {
   min-inline-size: 4.375rem;
 }
 

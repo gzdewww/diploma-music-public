@@ -5,7 +5,7 @@ interface ShellUiState {
   isQuickCartOpen: boolean;
   isGlobalSearchOpen: boolean;
   isNotificationsOpen: boolean;
-  miniPlayerMode: 'expanded' | 'collapsed' | 'hidden';
+  miniPlayerMode: 'expanded' | 'collapsed' | 'hidden' | 'fullscreen';
 }
 
 const initialState: ShellUiState = {

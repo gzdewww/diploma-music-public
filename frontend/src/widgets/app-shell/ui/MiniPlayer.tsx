@@ -26,11 +26,11 @@ import {
   hideMiniPlayer,
   revealMiniPlayer,
   setMiniPlayerMode,
-  toggleMiniPlayerCollapsed,
 } from '@/widgets/app-shell/model/shell.slice';
 import { selectMiniPlayerMode } from '@/widgets/app-shell/model/shell.selectors';
 
 const DEFAULT_COLLAPSED_MEDIA_QUERY = '(max-width: 64rem)';
+const MOBILE_FULLSCREEN_MEDIA_QUERY = '(max-width: 48rem)';
 
 const playerPaletteStyle = {
   '--dynamic-rgb': 'var(--app-accent-rgb)',
@@ -76,6 +76,7 @@ export const MiniPlayer = () => {
   const [isQueueVisible, setIsQueueVisible] = useState(false);
   const [timelinePreviewSec, setTimelinePreviewSec] = useState<number | null>(null);
   const [isCoverViewerOpen, setIsCoverViewerOpen] = useState(false);
+  const [isMobilePlayerViewport, setIsMobilePlayerViewport] = useState(false);
 
   const {
     state,
@@ -90,12 +91,14 @@ export const MiniPlayer = () => {
   } = usePlayerController();
 
   const hasInitializedModeRef = useRef(false);
+  const previousTrackIdRef = useRef<string | null>(null);
   const playerStateRef = useRef(state);
   const controlsRef = useRef({
     togglePlayback,
     seekTo,
     setVolumeLevel,
   });
+  const currentTrackId = state.currentTrack?.id ?? null;
 
   useEffect(() => {
     playerStateRef.current = state;
@@ -110,16 +113,65 @@ export const MiniPlayer = () => {
   }, [setVolumeLevel, seekTo, togglePlayback]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || hasInitializedModeRef.current || !state.currentTrack) {
+    if (typeof window === 'undefined' || hasInitializedModeRef.current || !currentTrackId) {
       return;
     }
 
     hasInitializedModeRef.current = true;
 
+    if (window.matchMedia(MOBILE_FULLSCREEN_MEDIA_QUERY).matches) {
+      dispatch(setMiniPlayerMode('fullscreen'));
+      return;
+    }
+
     if (window.matchMedia(DEFAULT_COLLAPSED_MEDIA_QUERY).matches) {
       dispatch(setMiniPlayerMode('collapsed'));
     }
-  }, [dispatch, state.currentTrack]);
+  }, [currentTrackId, dispatch]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia(MOBILE_FULLSCREEN_MEDIA_QUERY);
+    const syncViewport = () => setIsMobilePlayerViewport(mediaQuery.matches);
+
+    syncViewport();
+    mediaQuery.addEventListener('change', syncViewport);
+
+    return () => mediaQuery.removeEventListener('change', syncViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!currentTrackId) {
+      previousTrackIdRef.current = null;
+      return;
+    }
+
+    if (isMobilePlayerViewport && miniPlayerMode === 'expanded') {
+      dispatch(setMiniPlayerMode('fullscreen'));
+      return;
+    }
+
+    if (!isMobilePlayerViewport && miniPlayerMode === 'fullscreen') {
+      dispatch(setMiniPlayerMode('expanded'));
+    }
+  }, [currentTrackId, dispatch, isMobilePlayerViewport, miniPlayerMode]);
+
+  useEffect(() => {
+    if (!currentTrackId) {
+      previousTrackIdRef.current = null;
+      return;
+    }
+
+    const hasTrackChanged = previousTrackIdRef.current !== currentTrackId;
+    previousTrackIdRef.current = currentTrackId;
+
+    if (hasInitializedModeRef.current && hasTrackChanged && isMobilePlayerViewport) {
+      dispatch(setMiniPlayerMode('fullscreen'));
+    }
+  }, [currentTrackId, dispatch, isMobilePlayerViewport]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -199,6 +251,25 @@ export const MiniPlayer = () => {
   const timelineValue = timelinePreviewSec ?? state.progressSec;
   const isCollapsed = miniPlayerMode === 'collapsed';
   const isHidden = miniPlayerMode === 'hidden';
+  const isFullscreen = miniPlayerMode === 'fullscreen';
+
+  const handleRevealPlayer = () => {
+    if (isMobilePlayerViewport) {
+      dispatch(setMiniPlayerMode('fullscreen'));
+      return;
+    }
+
+    dispatch(revealMiniPlayer());
+  };
+
+  const handleTogglePlayerMode = () => {
+    if (isCollapsed) {
+      dispatch(setMiniPlayerMode(isMobilePlayerViewport ? 'fullscreen' : 'expanded'));
+      return;
+    }
+
+    dispatch(setMiniPlayerMode('collapsed'));
+  };
 
   if (isHidden) {
     return (
@@ -207,7 +278,7 @@ export const MiniPlayer = () => {
           <button
             type='button'
             className='mini-player-dock__identity'
-            onClick={() => dispatch(revealMiniPlayer())}
+            onClick={handleRevealPlayer}
             aria-label='Развернуть плеер'
           >
             <span className='mini-player-dock__cover'>
@@ -241,7 +312,7 @@ export const MiniPlayer = () => {
               variant='ghost'
               icon={<IoCaretUpSharp aria-hidden='true' />}
               label='Открыть плеер'
-              onClick={() => dispatch(revealMiniPlayer())}
+              onClick={handleRevealPlayer}
             />
           </div>
         </div>
@@ -251,7 +322,10 @@ export const MiniPlayer = () => {
 
   return (
     <>
-      <footer className={cn('mini-player', isCollapsed && 'mini-player--collapsed')} style={playerPaletteStyle}>
+      <footer
+        className={cn('mini-player', isCollapsed && 'mini-player--collapsed', isFullscreen && 'mini-player--fullscreen')}
+        style={playerPaletteStyle}
+      >
         <div className='player-container mini-player__inner'>
           <div className='mini-player__layout'>
             <button
@@ -367,9 +441,24 @@ export const MiniPlayer = () => {
                     showTooltip={false}
                     className='mini-player__collapse-toggle'
                     variant='ghost'
-                    icon={isCollapsed ? <IoCaretUpSharp aria-hidden='true' /> : <IoCaretDownSharp aria-hidden='true' />}
-                    label={isCollapsed ? 'Развернуть плеер' : 'Свернуть плеер'}
-                    onClick={() => dispatch(toggleMiniPlayerCollapsed())}
+                    icon={
+                      isCollapsed && isMobilePlayerViewport ? (
+                        <IoExpandSharp aria-hidden='true' />
+                      ) : isCollapsed ? (
+                        <IoCaretUpSharp aria-hidden='true' />
+                      ) : (
+                        <IoCaretDownSharp aria-hidden='true' />
+                      )
+                    }
+                    label={
+                      isCollapsed && isMobilePlayerViewport
+                        ? 'Открыть плеер на весь экран'
+                        : isCollapsed
+                          ? 'Развернуть плеер'
+                          : 'Свернуть плеер'
+                    }
+                    aria-expanded={!isCollapsed}
+                    onClick={handleTogglePlayerMode}
                   />
 
                   <IconActionButton

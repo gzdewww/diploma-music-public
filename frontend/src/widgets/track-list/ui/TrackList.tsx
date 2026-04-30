@@ -1,5 +1,5 @@
 ﻿import { memo, useCallback } from 'react';
-import { IoEye as FiEye, IoHeart as FiHeart, IoInformationCircle as FiInfo, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
+import { IoEye as FiEye, IoInformationCircle as FiInfo, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { IoBookmark as FaBookmark, IoBookmark as FaRegBookmark, IoHeart as FaHeart, IoHeart as FaRegHeart } from 'react-icons/io5';
 import { PiPauseFill as FaPauseCircle, PiPlayFill as FaPlayCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -15,8 +15,9 @@ import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import { AddToCartButton } from '@/features/cart/add-track/ui/AddToCartButton';
 import { cn } from '@/shared/lib/cn';
-import { getAlbumPath, getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
+import { getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import { IconActionButton } from '@/shared/ui/button/IconActionButton';
+import { Button } from '@/shared/ui/button/Button';
 import { Card } from '@/shared/ui/card/Card';
 
 export type TrackViewMode = 'cards' | 'list' | 'table';
@@ -45,7 +46,7 @@ interface TrackActionsProps extends TrackItemProps {
 
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
   day: '2-digit',
-  month: 'short',
+  month: '2-digit',
   year: 'numeric',
 });
 
@@ -62,6 +63,23 @@ const TrackCover = ({ track, className }: { track: TrackSummary; className: stri
     </span>
   );
 };
+
+const TrackCoverFacts = ({ track, compact = false }: { track: TrackSummary; compact?: boolean }) => (
+  <span className={cn('track-cover-facts', compact && 'track-cover-facts--compact')} aria-label='Метаданные трека'>
+    <span>{track.genres[0] ?? 'Жанр'}</span>
+    <span>{track.bpm} BPM</span>
+    <span>{track.key}</span>
+    <span>{dateFormatter.format(new Date(track.createdAt))}</span>
+    {track.album ? <span>{track.album}</span> : null}
+  </span>
+);
+
+const TrackViewsPill = ({ count }: { count: number }) => (
+  <span className='track-meta-pill track-meta-pill--social' aria-label={`Просмотры: ${count}`}>
+    <FiEye aria-hidden='true' />
+    {count}
+  </span>
+);
 
 const TrackCoverPlayOverlay = ({
   track,
@@ -120,6 +138,8 @@ const TrackActions = memo(({
   const isExclusiveSold = useAppSelector(selectHasExclusiveSaleForTrack(track.id));
   const isUnavailable = track.isArchived || isExclusiveSold;
   const isCurrentTrackPlaying = currentTrackId === track.id && isPlayerPlaying;
+  const likesCount = track.likes + (liked ? 1 : 0);
+  const favoriteCount = favorited ? 1 : 0;
 
   const handlePlay = useCallback(() => {
     dispatch(registerTrackView(track.id));
@@ -144,21 +164,27 @@ const TrackActions = memo(({
           />
         ) : null}
 
-        <IconActionButton
+        <Button
+          type='button'
           variant='ghost'
-          className={cn('button--toggle-icon', 'button--toggle-like', liked && 'is-active')}
-          icon={liked ? <FaHeart aria-hidden='true' /> : <FaRegHeart aria-hidden='true' />}
-          label={liked ? 'Убрать лайк' : 'Поставить лайк'}
+          className={cn('button--toggle-text', 'button--toggle-like', 'button--like-counter', liked && 'is-active')}
+          startIcon={liked ? <FaHeart aria-hidden='true' /> : <FaRegHeart aria-hidden='true' />}
+          aria-label={liked ? 'Убрать лайк' : 'Поставить лайк'}
           onClick={() => dispatch(toggleLike(track.id))}
-        />
+        >
+          {likesCount}
+        </Button>
 
-        <IconActionButton
+        <Button
+          type='button'
           variant='ghost'
-          className={cn('button--toggle-icon', 'button--toggle-favorite', favorited && 'is-active')}
-          icon={favorited ? <FaBookmark aria-hidden='true' /> : <FaRegBookmark aria-hidden='true' />}
-          label={favorited ? 'Убрать из избранного' : 'Добавить в избранное'}
+          className={cn('button--toggle-text', 'button--toggle-favorite', 'button--favorite-counter', favorited && 'is-active')}
+          startIcon={favorited ? <FaBookmark aria-hidden='true' /> : <FaRegBookmark aria-hidden='true' />}
+          aria-label={favorited ? 'Убрать из избранного' : 'Добавить в избранное'}
           onClick={() => dispatch(toggleFavorite(track.id))}
-        />
+        >
+          {favoriteCount}
+        </Button>
 
         <AddToCartButton track={track} compact disabled={isUnavailable} />
 
@@ -226,7 +252,6 @@ const TrackCardItem = memo(({
   onTogglePlayback,
   onOpenQuickView,
 }: TrackItemProps) => {
-  const liked = useAppSelector(selectIsTrackLiked(track.id));
   const viewCount = useAppSelector(selectTrackViewCount(track.id));
 
   return (
@@ -234,7 +259,7 @@ const TrackCardItem = memo(({
       <Link className='track-showcase__media' to={getTrackPath(track.id)}>
         <TrackCover track={track} className='track-cover track-cover--showcase' />
         <span className='track-showcase__shade' aria-hidden='true' />
-        <span className='badge track-showcase__genre'>{track.genres[0] ?? 'Жанр'}</span>
+        <TrackCoverFacts track={track} />
       </Link>
 
       <div className='track-showcase__content'>
@@ -253,22 +278,7 @@ const TrackCardItem = memo(({
         </div>
 
         <div className='track-card__meta'>
-          <span className='track-meta-pill'>
-            <FiMusic aria-hidden='true' />
-            {track.bpm} BPM
-          </span>
-          <span className='track-meta-pill'>{track.key}</span>
-          <span className='track-meta-pill'>
-            <FiHeart aria-hidden='true' />
-            {track.likes + (liked ? 1 : 0)}
-          </span>
-          <span className='track-meta-pill'>Просм. {viewCount}</span>
-          <span className='track-meta-pill'>{dateFormatter.format(new Date(track.createdAt))}</span>
-          {track.album ? (
-            <Link className='track-meta-pill' to={getAlbumPath(track.album)}>
-              {track.album}
-            </Link>
-          ) : null}
+          <TrackViewsPill count={viewCount} />
         </div>
 
         <TrackActions
@@ -296,13 +306,14 @@ const TrackListItem = memo(({
   onTogglePlayback,
   onOpenQuickView,
 }: TrackItemProps) => {
-  const liked = useAppSelector(selectIsTrackLiked(track.id));
+  const viewCount = useAppSelector(selectTrackViewCount(track.id));
 
   return (
     <Card className='track-row'>
       <div className='track-cover-shell track-cover-shell--row'>
         <Link className='track-row__cover' to={getTrackPath(track.id)} aria-label={`Открыть ${track.title}`}>
           <TrackCover track={track} className='track-cover track-cover--row' />
+          <TrackCoverFacts track={track} compact />
         </Link>
 
         <TrackCoverPlayOverlay
@@ -329,18 +340,7 @@ const TrackListItem = memo(({
           <TrackStateBadge track={track} />
         </div>
         <div className='track-card__meta'>
-          <span className='track-meta-pill'>{track.genres[0] ?? 'Жанр'}</span>
-          <span className='track-meta-pill'>{track.bpm} BPM</span>
-          <span className='track-meta-pill'>{track.key}</span>
-          <span className='track-meta-pill'>
-            <FiHeart aria-hidden='true' />
-            {track.likes + (liked ? 1 : 0)}
-          </span>
-          {track.album ? (
-            <Link className='track-meta-pill' to={getAlbumPath(track.album)}>
-              {track.album}
-            </Link>
-          ) : null}
+          <TrackViewsPill count={viewCount} />
         </div>
       </div>
 
@@ -371,7 +371,7 @@ const TrackTableRow = memo(({
   onTogglePlayback,
   onOpenQuickView,
 }: TrackItemProps) => {
-  const liked = useAppSelector(selectIsTrackLiked(track.id));
+  const viewCount = useAppSelector(selectTrackViewCount(track.id));
 
   return (
     <tr className='track-table__row'>
@@ -384,6 +384,7 @@ const TrackTableRow = memo(({
               aria-label={`Открыть ${track.title}`}
             >
               <TrackCover track={track} className='track-cover track-cover--table' />
+              <TrackCoverFacts track={track} compact />
             </Link>
 
             <TrackCoverPlayOverlay
@@ -411,7 +412,7 @@ const TrackTableRow = memo(({
       <td className='track-table__cell' data-label='Жанр'><span className='track-table__value'>{track.genres[0] ?? 'Жанр'}</span></td>
       <td className='track-table__cell' data-label='BPM'><span className='track-table__value'>{track.bpm}</span></td>
       <td className='track-table__cell' data-label='Ключ'><span className='track-table__value'>{track.key}</span></td>
-      <td className='track-table__cell' data-label='Лайки'><span className='track-table__value'>{track.likes + (liked ? 1 : 0)}</span></td>
+      <td className='track-table__cell' data-label='Просмотры'><span className='track-table__value track-table__value--social'><FiEye aria-hidden='true' />{viewCount}</span></td>
       <td className='track-table__cell' data-label='Цена'><span className='track-table__value track-table__value--price'>{formatPrice(track.prices.basic)}</span></td>
       <td className='track-table__cell track-table__cell--actions' data-label='Действия'>
         <TrackActions
@@ -457,7 +458,7 @@ const TrackTable = ({
             <th>Жанр</th>
             <th>BPM</th>
             <th>Ключ</th>
-            <th>Лайки</th>
+            <th>Просмотры</th>
             <th>Цена</th>
             <th>Действия</th>
           </tr>

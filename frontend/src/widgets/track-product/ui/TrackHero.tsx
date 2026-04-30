@@ -1,6 +1,7 @@
 ﻿import {
   IoBookmark as FaBookmark,
   IoBookmark as FaRegBookmark,
+  IoEye as FiEye,
   IoExpandSharp,
   IoHeart as FaHeart,
   IoHeart as FaRegHeart,
@@ -86,8 +87,10 @@ export const TrackHero = ({
         </div>
 
         <div className='track-scene__social'>
-          <span className='track-meta-pill'>Лайки: {likesCount}</span>
-          <span className='track-meta-pill'>Прослушивания: {viewsCount}</span>
+          <span className='track-meta-pill track-meta-pill--social' aria-label={`Просмотры: ${viewsCount}`}>
+            <FiEye aria-hidden='true' />
+            {viewsCount}
+          </span>
           <span className='track-meta-pill'>от {track.prices.basic} ток.</span>
         </div>
 
@@ -140,9 +143,9 @@ export const TrackHero = ({
             className={cn(
               'button',
               'button--ghost',
-              'button--icon-only',
-              'button--toggle-icon',
+              'button--toggle-text',
               'button--toggle-favorite',
+              'button--favorite-counter',
               favorited && 'is-active',
             )}
             aria-label={favorited ? 'Убрать из избранного' : 'Добавить в избранное'}
@@ -152,6 +155,7 @@ export const TrackHero = ({
               <span className='button__icon'>
                 {favorited ? <FaBookmark aria-hidden='true' /> : <FaRegBookmark aria-hidden='true' />}
               </span>
+              <span className='button__label'>{favorited ? 1 : 0}</span>
             </span>
           </button>
         </div>

@@ -176,6 +176,7 @@
 }
 
 .quick-view__media {
+  position: relative;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 0.0625rem solid var(--color-border-soft);
@@ -194,6 +195,11 @@
   background: color-mix(in srgb, var(--card) 86%, black 14%);
   color: rgb(var(--dynamic-rgb));
   font-size: 1.75rem;
+}
+
+.quick-view__cover-facts {
+  inset-inline: 0.75rem;
+  inset-block-end: 0.75rem;
 }
 
 .quick-view__content {

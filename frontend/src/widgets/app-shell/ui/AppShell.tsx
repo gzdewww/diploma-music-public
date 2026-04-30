@@ -70,14 +70,18 @@ export const AppShell = () => {
     }
 
     if (miniPlayerMode === 'hidden') {
-      return '3.125rem';
+      return '3.5rem';
+    }
+
+    if (miniPlayerMode === 'fullscreen') {
+      return '0rem';
     }
 
     if (miniPlayerMode === 'collapsed') {
-      return '4.5rem';
+      return '5.25rem';
     }
 
-    return '7.75rem';
+    return '8.75rem';
   }, [currentTrack, miniPlayerMode]);
 
   const bottomUiGap = useMemo(() => {
@@ -87,6 +91,10 @@ export const AppShell = () => {
 
     if (miniPlayerMode === 'hidden') {
       return '0.375rem';
+    }
+
+    if (miniPlayerMode === 'fullscreen') {
+      return '0rem';
     }
 
     if (miniPlayerMode === 'collapsed') {
@@ -175,6 +183,18 @@ export const AppShell = () => {
       unlockBodyScroll();
     };
   }, [dispatch, isSidebarOpen]);
+
+  useEffect(() => {
+    if (miniPlayerMode !== 'fullscreen') {
+      return undefined;
+    }
+
+    lockBodyScroll();
+
+    return () => {
+      unlockBodyScroll();
+    };
+  }, [miniPlayerMode]);
 
   return (
     <div

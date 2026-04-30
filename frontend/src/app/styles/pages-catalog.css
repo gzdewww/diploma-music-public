@@ -105,6 +105,54 @@
   z-index: 1;
 }
 
+.track-cover-facts {
+  position: absolute;
+  inset-inline: 0.5rem;
+  inset-block-end: 0.5rem;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.track-cover-facts span {
+  min-block-size: 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  padding-inline: 0.45rem;
+  border-radius: 999rem;
+  border: 0.0625rem solid rgb(255 255 255 / 0.16);
+  background: rgb(8 9 11 / 0.68);
+  color: var(--primary-text);
+  backdrop-filter: blur(0.65rem) saturate(125%);
+  -webkit-backdrop-filter: blur(0.65rem) saturate(125%);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-cover-facts--compact {
+  inset-inline: 0.25rem;
+  inset-block-end: 0.25rem;
+  gap: 0.2rem;
+}
+
+.track-cover-facts--compact span {
+  min-block-size: 1rem;
+  padding-inline: 0.3rem;
+  font-size: 0.5rem;
+}
+
+.track-cover-facts--compact span:nth-child(n + 4) {
+  display: none;
+}
+
 .track-showcase__content {
   display: grid;
   gap: 0.625rem;
@@ -163,6 +211,7 @@
 }
 
 .track-row__cover {
+  position: relative;
   display: inline-flex;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -240,6 +289,7 @@
 }
 
 .track-table__cover-link {
+  position: relative;
   display: inline-flex;
   border-radius: var(--radius-xs);
   overflow: hidden;
@@ -269,6 +319,18 @@
 .track-table__value--price {
   color: rgb(var(--dynamic-rgb));
   font-weight: 700;
+}
+
+.track-table__value--social,
+.track-meta-pill--social {
+  gap: 0.3125rem;
+}
+
+.track-table__value--social svg,
+.track-meta-pill--social svg {
+  inline-size: 0.9375rem;
+  block-size: 0.9375rem;
+  color: color-mix(in srgb, rgb(var(--dynamic-soft-rgb)) 76%, var(--color-text-secondary));
 }
 
 @media (max-width: 66.25rem) {

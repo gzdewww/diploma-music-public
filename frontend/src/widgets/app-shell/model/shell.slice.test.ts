@@ -59,5 +59,11 @@ describe('shell overlay toggles', () => {
 
     store.dispatch(shellSlice.actions.toggleMiniPlayerCollapsed());
     expect(store.getState().shell.miniPlayerMode).toBe('expanded');
+
+    store.dispatch(shellSlice.actions.setMiniPlayerMode('fullscreen'));
+    expect(store.getState().shell.miniPlayerMode).toBe('fullscreen');
+
+    store.dispatch(shellSlice.actions.toggleMiniPlayerCollapsed());
+    expect(store.getState().shell.miniPlayerMode).toBe('collapsed');
   });
 });

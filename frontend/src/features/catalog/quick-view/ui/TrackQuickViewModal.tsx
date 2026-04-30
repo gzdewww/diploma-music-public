@@ -1,18 +1,18 @@
 ﻿import { useMemo, useState } from 'react';
-import { IoBagHandleSharp as FiShoppingBag, IoMusicalNotesSharp as FiDisc, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
+import { IoBagHandleSharp as FiShoppingBag, IoEye as FiEye, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { IoBookmark as FaBookmark, IoBookmark as FaRegBookmark, IoHeart as FaHeart, IoHeart as FaRegHeart } from 'react-icons/io5';
 import { PiPauseFill as FaPauseCircle, PiPlayFill as FaPlayCircle } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
-import { selectIsTrackFavorited, selectIsTrackLiked } from '@/entities/engagement/model/engagement.selectors';
+import { selectIsTrackFavorited, selectIsTrackLiked, selectTrackViewCount } from '@/entities/engagement/model/engagement.selectors';
 import { toggleFavorite, toggleLike } from '@/entities/engagement/model/engagement.slice';
 import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import { AddToCartButton } from '@/features/cart/add-track/ui/AddToCartButton';
 import { cn } from '@/shared/lib/cn';
-import { getAlbumPath, getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
+import { getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import { Button } from '@/shared/ui/button/Button';
 import { Modal } from '@/shared/ui/modal/Modal';
 import { resolveLicensePrice } from '@/widgets/track-product/model/licenseComparison';
@@ -22,6 +22,22 @@ interface TrackQuickViewModalProps {
   onClose: () => void;
 }
 
+const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+const QuickViewCoverFacts = ({ track }: { track: TrackSummary }) => (
+  <span className='track-cover-facts quick-view__cover-facts' aria-label='Метаданные трека'>
+    <span>{track.genres[0] ?? 'Жанр'}</span>
+    <span>{track.bpm} BPM</span>
+    <span>{track.key}</span>
+    <span>{dateFormatter.format(new Date(track.createdAt))}</span>
+    {track.album ? <span>{track.album}</span> : null}
+  </span>
+);
+
 export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps) => {
   const [license, setLicense] = useState<LicenseType>('BASIC');
   const dispatch = useAppDispatch();
@@ -30,6 +46,7 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
 
   const liked = useAppSelector(selectIsTrackLiked(track?.id ?? ''));
   const favorited = useAppSelector(selectIsTrackFavorited(track?.id ?? ''));
+  const viewCount = useAppSelector(selectTrackViewCount(track?.id ?? ''));
 
   const price = useMemo(() => {
     if (!track) {
@@ -80,6 +97,7 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
               <FiMusic aria-hidden='true' />
             </div>
           )}
+          <QuickViewCoverFacts track={track} />
         </div>
 
         <div className='quick-view__content'>
@@ -100,15 +118,10 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
           </div>
 
           <div className='track-card__meta'>
-            <span className='track-meta-pill'>{track.genres.join(', ')}</span>
-            <span className='track-meta-pill'>{track.bpm} BPM</span>
-            <span className='track-meta-pill'>{track.key}</span>
-            {track.album ? (
-              <Link className='track-meta-pill quick-view__album-pill' to={getAlbumPath(track.album)} onClick={onClose}>
-                <FiDisc aria-hidden='true' />
-                {track.album}
-              </Link>
-            ) : null}
+            <span className='track-meta-pill track-meta-pill--social' aria-label={`Просмотры: ${viewCount}`}>
+              <FiEye aria-hidden='true' />
+              {viewCount}
+            </span>
           </div>
 
           <div className='row quick-view__actions'>
@@ -140,12 +153,18 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
             <Button
               type='button'
               variant='ghost'
-              iconOnly
-              className={cn('button--toggle-icon', 'button--toggle-favorite', favorited && 'is-active')}
+              className={cn(
+                'button--toggle-text',
+                'button--toggle-favorite',
+                'button--favorite-counter',
+                favorited && 'is-active',
+              )}
               startIcon={favorited ? <FaBookmark aria-hidden='true' /> : <FaRegBookmark aria-hidden='true' />}
               aria-label={favorited ? 'Убрать из избранного' : 'Добавить в избранное'}
               onClick={() => dispatch(toggleFavorite(track.id))}
-            />
+            >
+              {favorited ? 1 : 0}
+            </Button>
           </div>
 
           <div className='license-pills'>
