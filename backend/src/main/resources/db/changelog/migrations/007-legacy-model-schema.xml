@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="007-create-legacy-model-tables" author="codex">
+        <sql><![CDATA[
+            create table if not exists role (
+              id bigserial primary key,
+              name varchar(255) not null unique,
+              description text
+            );
+
+            create table if not exists user_table (
+              id bigserial primary key,
+              email varchar(255) not null unique,
+              display_name varchar(255) not null unique,
+              bio text,
+              is_verified boolean not null default false,
+              is_deleted boolean not null default false,
+              token_balance numeric(38,2) not null default 0.00,
+              created_at timestamp(6) without time zone not null default current_timestamp,
+              last_updated_at timestamp(6) without time zone not null default current_timestamp,
+              role_id bigint not null references role(id)
+            );
+
+            create table if not exists genre (
+              id bigserial primary key,
+              name varchar(255) not null unique
+            );
+
+            create table if not exists track (
+              id bigserial primary key,
+              title text not null,
+              is_published boolean not null,
+              is_hidden boolean not null,
+              is_archived boolean not null,
+              published_at timestamptz,
+              created_at timestamptz not null,
+              last_updated_at timestamptz not null,
+              producer_id bigint references user_table(id)
+            );
+
+            create table if not exists track_genre (
+              track_id bigint not null references track(id),
+              genre_id bigint not null references genre(id),
+              primary key (track_id, genre_id)
+            );
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>
