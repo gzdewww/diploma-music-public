@@ -20,7 +20,7 @@ ENV BACKEND_UPSTREAM=http://backend:8080/
 
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/config.js.template /usr/share/nginx/html/config.js.template
-COPY docker/entrypoint/40-env-config.sh /docker-entrypoint.d/40-env-config.sh
+COPY docker/entrypoint/40-env-config.sh /docker-entrypoint.d/40-env-config.envsh
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
