@@ -1,5 +1,30 @@
 # Функциональные требования к веб-платформе АИС управления музыкальными композициями
 
+## Environment variables (single source of truth)
+
+Use root `.env.example` for Docker Compose and `backend/.env.example` / `frontend/.env.production.example` for service-specific setup.
+
+### Local demo/dev
+
+- For local demo, you can copy `.env.example` to `.env` and run `docker compose up --build`.
+- Defaults in examples are intentionally non-secret placeholders for development only.
+
+### Production requirements
+
+**Required in production (must be explicitly set):**
+
+- Database: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`.
+- Auth/security: `AUTH_TOKEN_SECRET`, `AUTH_FRONTEND_CALLBACK_URL`, `SECURITY_CORS_ALLOWED_ORIGINS`.
+- Storage: `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`.
+- OAuth (if social login is enabled): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VK_CLIENT_ID`, `VK_CLIENT_SECRET`.
+- Frontend production build: `VITE_API_URL`, `VITE_USE_LOCAL_DATA=false` (see `frontend/.env.production.example`).
+
+**Optional for local demo (safe defaults/placeholders exist):**
+
+- `SPRING_LIQUIBASE_ENABLED`, `SPRING_JPA_HIBERNATE_DDL_AUTO`, `SPRING_PROFILES_ACTIVE`, `SERVER_PORT`.
+- `AUTH_TOKEN_TTL_SECONDS`.
+- `FRONTEND_API_URL`, `FRONTEND_USE_LOCAL_DATA`, `BACKEND_UPSTREAM`.
+
 ## Frontend env (обязательно)
 
 Для production-сборки фронтенда необходимо явно задать переменные окружения:
