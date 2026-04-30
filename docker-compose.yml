@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   db:
     image: postgres:16-alpine
@@ -40,6 +38,7 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-diploma_music}
       DATABASE_USERNAME: ${POSTGRES_USER:-diploma}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-diploma}
+      DATABASE_DRIVER_CLASS_NAME: ${DATABASE_DRIVER_CLASS_NAME:-org.postgresql.Driver}
       SPRING_LIQUIBASE_ENABLED: ${SPRING_LIQUIBASE_ENABLED:-true}
       SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-validate}
       AUTH_FRONTEND_CALLBACK_URL: ${AUTH_FRONTEND_CALLBACK_URL:-http://localhost:5173/login}
