@@ -1,7 +1,13 @@
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
 import { env } from '@/shared/config/env';
-import { createLocalTrackFromUpload, getLocalCatalog, getLocalTrackById, updateLocalTrackLifecycle } from '@/entities/track/api/localCatalog';
+import {
+  createLocalTrackFromUpload,
+  getLocalCatalog,
+  getLocalTrackById,
+  hasLocalUploadedPreviewHash,
+  updateLocalTrackLifecycle,
+} from '@/entities/track/api/localCatalog';
 import type { ApiEnvelope } from '@/shared/api/types';
 import type {
   CatalogTracksParams,
@@ -16,11 +22,49 @@ export interface TrackLifecycleUpdatePayload {
   lifecycleStatus: TrackLifecycleStatus;
 }
 
-type BackendTrack = Omit<TrackSummary, 'likes' | 'isPublished' | 'isArchived' | 'album' | 'coverUrl'>;
+type BackendTrack = Omit<TrackSummary, 'likes' | 'isPublished' | 'isArchived' | 'album' | 'coverUrl'> & {
+  likesCount?: number;
+  purchasesCount?: number;
+};
+
+interface FileUploadResponse {
+  id: string;
+  fileName: string;
+  size: number;
+  contentType: string;
+}
+
+interface DuplicatePreviewResponse {
+  duplicate: boolean;
+}
+
 const unwrap = <T>(result: unknown): T => (result as ApiEnvelope<T>).data;
+
+const duplicateFileError = {
+  status: 409,
+  data: {
+    code: 'CONFLICT_ERROR',
+    message: 'Такой аудиофайл уже загружен на платформу.',
+    details: null,
+  },
+} as FetchBaseQueryError;
+
+const resolveBackendAssetUrl = (url: string) => {
+  if (!url || /^(https?:|blob:|data:)/i.test(url) || url.startsWith('/audio/') || url.startsWith('/covers/')) {
+    return url;
+  }
+
+  if (url.startsWith('/api/')) {
+    return new URL(url, env.apiBaseUrl).toString();
+  }
+
+  return url;
+};
+
 const enrich = (track: BackendTrack): TrackSummary => ({
   ...track,
-  likes: 0,
+  previewUrl: resolveBackendAssetUrl(track.previewUrl),
+  likes: track.likesCount ?? 0,
   isPublished: track.lifecycleStatus === 'PUBLISHED',
   isArchived: track.lifecycleStatus === 'ARCHIVED',
   album: undefined,
@@ -28,6 +72,34 @@ const enrich = (track: BackendTrack): TrackSummary => ({
 });
 
 const shouldUseLocalMock = env.useLocalData && import.meta.env.DEV;
+
+const toHex = (buffer: ArrayBuffer) => {
+  return Array.from(new Uint8Array(buffer))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+};
+
+const calculateFileHash = async (file: File) => {
+  if (!globalThis.crypto?.subtle) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let hash = 2166136261;
+    for (let index = 0; index < bytes.length; index += 1) {
+      hash ^= bytes[index] ?? 0;
+      hash = Math.imul(hash, 16777619);
+    }
+    return `fallback-${hash.toString(16).padStart(8, '0')}`;
+  }
+
+  const buffer = await file.arrayBuffer();
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
+  return toHex(digest);
+};
+
+const toFormData = (file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return formData;
+};
 
 export const tracksApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -79,12 +151,49 @@ export const tracksApi = baseApi.injectEndpoints({
 
     createTrack: builder.mutation<{ id: string; lifecycleStatus: TrackLifecycleStatus }, TrackUploadPayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
+        const previewFileHash = await calculateFileHash(payload.previewFile);
+
         if (shouldUseLocalMock) {
+          if (hasLocalUploadedPreviewHash(previewFileHash)) {
+            return { error: duplicateFileError };
+          }
+
           const track = createLocalTrackFromUpload(payload, {
             producerDisplayName: 'local.producer',
             publishNow: payload.publishNow ?? true,
+            previewFileHash,
           });
           return { data: { id: track.id, lifecycleStatus: track.lifecycleStatus } };
+        }
+
+        const duplicateResult = await baseQuery({
+          url: '/api/tracks/duplicate-preview',
+          params: { sha256: previewFileHash },
+        });
+        if (duplicateResult.error) return { error: duplicateResult.error as FetchBaseQueryError };
+
+        const duplicate = unwrap<DuplicatePreviewResponse>(duplicateResult.data);
+        if (duplicate.duplicate) {
+          return { error: duplicateFileError };
+        }
+
+        const previewUploadResult = await baseQuery({
+          url: '/api/files/upload',
+          method: 'POST',
+          body: toFormData(payload.previewFile),
+        });
+        if (previewUploadResult.error) return { error: previewUploadResult.error as FetchBaseQueryError };
+        const previewUpload = unwrap<FileUploadResponse>(previewUploadResult.data);
+
+        let stemsUpload: FileUploadResponse | undefined;
+        if (payload.stemsArchive) {
+          const stemsUploadResult = await baseQuery({
+            url: '/api/files/upload',
+            method: 'POST',
+            body: toFormData(payload.stemsArchive),
+          });
+          if (stemsUploadResult.error) return { error: stemsUploadResult.error as FetchBaseQueryError };
+          stemsUpload = unwrap<FileUploadResponse>(stemsUploadResult.data);
         }
 
         const result = await baseQuery({
@@ -96,6 +205,9 @@ export const tracksApi = baseApi.injectEndpoints({
             key: payload.key,
             genres: payload.genres,
             tags: payload.tags,
+            previewObjectId: previewUpload.id,
+            previewSha256: previewFileHash,
+            stemsObjectId: stemsUpload?.id,
             basicPrice: payload.basicPrice,
             premiumPrice: payload.premiumPrice,
             exclusivePrice: payload.exclusivePrice,

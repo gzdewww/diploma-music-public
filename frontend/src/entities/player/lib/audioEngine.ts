@@ -10,6 +10,7 @@
 
   constructor() {
     this.audio = new Audio();
+    this.audio.crossOrigin = 'anonymous';
     this.audio.preload = 'metadata';
   }
 

@@ -11,4 +11,5 @@
     <include file="db/changelog/migrations/005-finance-ledger-schema.xml"/>
     <include file="db/changelog/migrations/006-license-record-assets.xml"/>
     <include file="db/changelog/migrations/007-legacy-model-schema.xml"/>
+    <include file="db/changelog/migrations/008-track-upload-assets.xml"/>
 </databaseChangeLog>

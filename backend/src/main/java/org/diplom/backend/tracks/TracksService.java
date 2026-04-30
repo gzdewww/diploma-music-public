@@ -7,8 +7,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.commons.lang3.StringUtils;
+import org.diplom.backend.auth.SessionPrincipal;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TracksService {
@@ -73,17 +77,35 @@ public class TracksService {
         return new TrackDtos.CatalogPage(items, safePage, safePageSize, (long) sorted.size());
     }
 
-    public TrackDtos.TrackSummary create(TrackDtos.TrackCreateRequest req) {
+    public Boolean hasDuplicatePreview(String sha256) {
+        if (StringUtils.isBlank(sha256)) {
+            return false;
+        }
+
+        return trackRepository.existsByPreviewSha256(sha256.trim());
+    }
+
+    public TrackDtos.TrackSummary create(TrackDtos.TrackCreateRequest req, SessionPrincipal principal) {
+        validateCreateRequest(req);
+
+        String previewSha256 = req.previewSha256().trim();
+        if (trackRepository.existsByPreviewSha256(previewSha256)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Такой аудиофайл уже загружен на платформу.");
+        }
+
         TrackEntity entity = new TrackEntity();
         entity.setId(UUID.randomUUID().toString());
-        entity.setTitle(req.title());
-        entity.setProducerDisplayName("producer.placeholder");
-        entity.setProducerId(req.producerId());
-        entity.setGenres(String.join(",", req.genres()));
+        entity.setTitle(req.title().trim());
+        entity.setProducerDisplayName(principal.getDisplayName());
+        entity.setProducerId(principal.getId().toString());
+        entity.setGenres(String.join(",", normalizeValues(req.genres())));
         entity.setBpm(req.bpm());
-        entity.setKey(req.key());
-        entity.setTags(String.join(",", req.tags()));
-        entity.setPreviewUrl("/preview/" + entity.getId());
+        entity.setKey(req.key().trim());
+        entity.setTags(String.join(",", normalizeValues(req.tags())));
+        entity.setPreviewObjectId(req.previewObjectId().trim());
+        entity.setPreviewSha256(previewSha256);
+        entity.setStemsObjectId(StringUtils.trimToNull(req.stemsObjectId()));
+        entity.setPreviewUrl("/api/files/" + entity.getPreviewObjectId());
         entity.setBasicPrice(req.basicPrice());
         entity.setPremiumPrice(req.premiumPrice());
         entity.setExclusivePrice(req.exclusivePrice());
@@ -132,6 +154,60 @@ public class TracksService {
             return List.of();
         }
         return Arrays.stream(value.split(",")).map(String::trim).toList();
+    }
+
+    private List<String> normalizeValues(List<String> values) {
+        if (values == null) {
+            return List.of();
+        }
+
+        return values.stream()
+            .map(StringUtils::trimToEmpty)
+            .filter(StringUtils::isNotBlank)
+            .distinct()
+            .toList();
+    }
+
+    private void validateCreateRequest(TrackDtos.TrackCreateRequest req) {
+        if (req == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Данные трека обязательны.");
+        }
+
+        if (StringUtils.isBlank(req.title())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Название трека обязательно.");
+        }
+
+        if (req.bpm() == null || req.bpm() < 40 || req.bpm() > 220) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BPM должен быть в диапазоне 40-220.");
+        }
+
+        if (StringUtils.isBlank(req.key())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Тональность обязательна.");
+        }
+
+        if (normalizeValues(req.genres()).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите хотя бы один жанр.");
+        }
+
+        if (normalizeValues(req.tags()).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите хотя бы один тег.");
+        }
+
+        if (StringUtils.isBlank(req.previewObjectId()) || StringUtils.isBlank(req.previewSha256())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Preview-файл обязателен.");
+        }
+
+        if (req.basicPrice() == null || req.basicPrice().signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Цена Basic должна быть больше 0.");
+        }
+
+        if (req.premiumPrice() == null || req.premiumPrice().signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Цена Premium должна быть больше 0.");
+        }
+
+        if (req.exclusivePrice() == null || req.exclusivePrice().signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Цена Exclusive должна быть больше 0.");
+        }
     }
 
     private boolean containsIgnoreCase(String source, String query) {

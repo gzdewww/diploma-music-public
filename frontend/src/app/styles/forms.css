@@ -66,6 +66,71 @@
   resize: vertical;
 }
 
+.choice-field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.choice-grid--compact {
+  max-block-size: 9.5rem;
+  overflow: auto;
+  padding-inline-end: 0.25rem;
+}
+
+.choice-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.25rem;
+  max-inline-size: 100%;
+  padding-inline: 0.75rem;
+  border-radius: 999rem;
+  border: 0.0625rem solid color-mix(in srgb, var(--color-border) 74%, rgb(var(--dynamic-border-rgb)) 26%);
+  background: color-mix(in srgb, var(--card) 90%, black 10%);
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--easing-standard),
+    background-color var(--motion-fast) var(--easing-standard),
+    color var(--motion-fast) var(--easing-standard);
+}
+
+.choice-pill input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.choice-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-pill:hover,
+.choice-pill:has(input:focus-visible) {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 62%, var(--color-border-soft));
+  color: var(--color-text-primary);
+}
+
+.choice-pill:has(input:checked) {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 68%, var(--color-border-soft));
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-active-rgb)) 54%, var(--card));
+  color: color-mix(in srgb, rgb(var(--dynamic-soft-rgb)) 48%, var(--color-text-primary));
+}
+
 .button {
   display: inline-flex;
   align-items: center;

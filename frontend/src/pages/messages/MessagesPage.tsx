@@ -1,8 +1,13 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { IoPaperPlane as FiSend } from 'react-icons/io5';
+import {
+  IoChatbubblesSharp,
+  IoCheckmarkDoneSharp,
+  IoPaperPlane as FiSend,
+  IoRadioSharp,
+  IoSearchSharp,
+} from 'react-icons/io5';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { env } from '@/shared/config/env';
 import {
   selectActiveConversation,
   selectActiveConversationId,
@@ -18,6 +23,7 @@ import {
 import { pushNotification } from '@/entities/notification/model/notification.slice';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
+import { UserAvatar } from '@/shared/ui/user-avatar/UserAvatar';
 
 const contextLabel: Record<string, string> = {
   SUPPORT: 'Поддержка',
@@ -25,6 +31,23 @@ const contextLabel: Record<string, string> = {
   ORDER: 'Сделка',
   GENERAL: 'Диалог',
 };
+
+const formatConversationTime = (value: string) =>
+  new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+
+const formatMessageTime = (value: string) =>
+  new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
 
 export const MessagesPage = () => {
   const dispatch = useAppDispatch();
@@ -35,6 +58,7 @@ export const MessagesPage = () => {
   const transportMode = useAppSelector(selectMessagingTransportMode);
 
   const [messageDraft, setMessageDraft] = useState('');
+  const [conversationQuery, setConversationQuery] = useState('');
 
   useEffect(() => {
     if (!sessionUser) {
@@ -67,6 +91,35 @@ export const MessagesPage = () => {
     [effectiveConversationId],
   );
   const activeMessages = useAppSelector(activeMessagesSelector);
+
+  const filteredConversations = useMemo(() => {
+    const query = conversationQuery.trim().toLowerCase();
+
+    if (!query) {
+      return conversations;
+    }
+
+    return conversations.filter((conversation) => {
+      const haystack = [
+        conversation.title,
+        conversation.latestMessagePreview,
+        contextLabel[conversation.contextType],
+        conversation.contextId ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return haystack.includes(query);
+    });
+  }, [conversationQuery, conversations]);
+
+  const unreadTotal = useMemo(() => {
+    if (!sessionUser) {
+      return 0;
+    }
+
+    return conversations.reduce((acc, conversation) => acc + (conversation.unreadByUserId[sessionUser.id] ?? 0), 0);
+  }, [conversations, sessionUser]);
 
   if (!sessionUser) {
     return (
@@ -115,34 +168,54 @@ export const MessagesPage = () => {
     setMessageDraft('');
   };
 
-  const transportLabel =
-    transportMode === 'REALTIME_READY'
-      ? 'Контракт realtime готов (без live-транспорта в текущей сборке)'
-      : 'Локальный demo-transport';
+  const transportLabel = transportMode === 'REALTIME_READY' ? 'Realtime' : 'Demo';
 
   return (
-    <main className='page messages-page'>
-      <header className='page__header'>
-        <h1 className='page__title'>Сообщения</h1>
-        <p className='page__subtitle'>
-          {env.useLocalData
-            ? 'Локальная boundary: диалоги и сообщения хранятся в клиентском state и нужны для UX-проверки.'
-            : 'Интерфейс сообщений подключён к backend-контракту, transport переключается по инфраструктуре.'}
-        </p>
-        <span className='track-meta-pill'>Транспорт: {transportLabel}</span>
+    <main className='page messages-page messages-page--redesigned'>
+      <header className='page__header messages-page__header'>
+        <div>
+          <h1 className='page__title'>Чат</h1>
+          <p className='page__subtitle'>
+            {activeConversation ? activeConversation.title : 'Диалоги'}
+          </p>
+        </div>
+
+        <div className='messages-page__header-meta'>
+          <span className='messages-status-pill'>
+            <IoRadioSharp aria-hidden='true' />
+            {transportLabel}
+          </span>
+          <span className='messages-status-pill'>
+            <IoChatbubblesSharp aria-hidden='true' />
+            {conversations.length}
+          </span>
+          {unreadTotal > 0 ? <span className='badge'>{unreadTotal}</span> : null}
+        </div>
       </header>
 
-      <section className='messages-layout'>
+      <section className='messages-shell'>
         <aside className='panel messages-sidebar'>
           <div className='messages-sidebar__head'>
-            <h2 className='page-section__title page-section__title--compact'>Диалоги</h2>
+            <div>
+              <h2 className='page-section__title page-section__title--compact'>Диалоги</h2>
+              <p className='page__subtitle'>{unreadTotal > 0 ? `${unreadTotal} новых` : 'Все прочитано'}</p>
+            </div>
           </div>
 
+          <label className='messages-search'>
+            <IoSearchSharp aria-hidden='true' />
+            <input
+              value={conversationQuery}
+              placeholder='Поиск'
+              onChange={(event) => setConversationQuery(event.target.value)}
+            />
+          </label>
+
           <div className='messages-conversation-list'>
-            {conversations.length === 0 ? (
-              <p className='page__subtitle'>Диалогов пока нет.</p>
+            {filteredConversations.length === 0 ? (
+              <p className='page__subtitle'>Диалогов не найдено.</p>
             ) : (
-              conversations.map((conversation) => {
+              filteredConversations.map((conversation) => {
                 const isActive = conversation.id === effectiveConversationId;
                 const unread = conversation.unreadByUserId[sessionUser.id] ?? 0;
 
@@ -160,17 +233,18 @@ export const MessagesPage = () => {
                       );
                     }}
                   >
-                    <div className='messages-conversation-item__meta'>
-                      <strong>{conversation.title}</strong>
-                      <small>{contextLabel[conversation.contextType] ?? 'Диалог'}</small>
-                    </div>
-                    <p>{conversation.latestMessagePreview}</p>
-                    <div className='row row--between'>
-                      <small className='page__subtitle'>
-                        {new Date(conversation.latestMessageAt).toLocaleString('ru-RU')}
-                      </small>
-                      {unread > 0 ? <span className='badge'>{unread}</span> : null}
-                    </div>
+                    <UserAvatar size='sm' displayName={conversation.title} />
+                    <span className='messages-conversation-item__body'>
+                      <span className='messages-conversation-item__top'>
+                        <strong>{conversation.title}</strong>
+                        <small>{formatConversationTime(conversation.latestMessageAt)}</small>
+                      </span>
+                      <span className='messages-conversation-item__preview'>{conversation.latestMessagePreview}</span>
+                      <span className='messages-conversation-item__meta'>
+                        <span>{contextLabel[conversation.contextType] ?? 'Диалог'}</span>
+                        {unread > 0 ? <span className='badge'>{unread}</span> : null}
+                      </span>
+                    </span>
                   </button>
                 );
               })
@@ -181,14 +255,21 @@ export const MessagesPage = () => {
         <section className='panel messages-thread'>
           {effectiveConversationId && activeConversation ? (
             <>
-              <div className='messages-thread__head row row--between'>
-                <div>
-                  <h2 className='page-section__title page-section__title--compact'>{activeConversation.title}</h2>
-                  <p className='page__subtitle'>
-                    {contextLabel[activeConversation.contextType] ?? 'Диалог'}
-                    {activeConversation.contextId ? ` • ${activeConversation.contextId}` : ''}
-                  </p>
+              <div className='messages-thread__head'>
+                <div className='messages-thread__identity'>
+                  <UserAvatar size='md' displayName={activeConversation.title} />
+                  <div>
+                    <h2 className='page-section__title page-section__title--compact'>{activeConversation.title}</h2>
+                    <p className='page__subtitle'>
+                      {contextLabel[activeConversation.contextType] ?? 'Диалог'}
+                      {activeConversation.contextId ? ` • ${activeConversation.contextId}` : ''}
+                    </p>
+                  </div>
                 </div>
+                <span className='messages-status-pill'>
+                  <IoCheckmarkDoneSharp aria-hidden='true' />
+                  {activeMessages.length}
+                </span>
               </div>
 
               <div className='messages-thread__messages'>
@@ -203,13 +284,14 @@ export const MessagesPage = () => {
                         key={message.id}
                         className={`messages-message${isOwn ? ' messages-message--own' : ''}`}
                       >
-                        <div className='messages-message__head row row--between'>
-                          <strong>{isOwn ? 'Вы' : message.authorDisplayName}</strong>
-                          <small className='page__subtitle'>
-                            {new Date(message.createdAt).toLocaleString('ru-RU')}
-                          </small>
+                        {!isOwn ? <UserAvatar size='sm' displayName={message.authorDisplayName} /> : null}
+                        <div className='messages-message__bubble'>
+                          <div className='messages-message__head'>
+                            <strong>{isOwn ? 'Вы' : message.authorDisplayName}</strong>
+                            <small>{formatMessageTime(message.createdAt)}</small>
+                          </div>
+                          <p>{message.body}</p>
                         </div>
-                        <p>{message.body}</p>
                       </article>
                     );
                   })
@@ -217,15 +299,12 @@ export const MessagesPage = () => {
               </div>
 
               <form className='messages-thread__composer' onSubmit={submitMessage}>
-                <label className='field'>
-                  <span className='field__label'>Новое сообщение</span>
-                  <textarea
-                    className='textarea'
-                    value={messageDraft}
-                    placeholder='Введите сообщение...'
-                    onChange={(event) => setMessageDraft(event.target.value)}
-                  />
-                </label>
+                <textarea
+                  className='textarea'
+                  value={messageDraft}
+                  placeholder='Сообщение'
+                  onChange={(event) => setMessageDraft(event.target.value)}
+                />
 
                 <button type='submit' className='button button--primary' disabled={!messageDraft.trim()}>
                   <span className='button__content'>

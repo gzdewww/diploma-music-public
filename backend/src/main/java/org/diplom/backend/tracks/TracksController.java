@@ -1,5 +1,7 @@
 package org.diplom.backend.tracks;
 
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -64,10 +66,18 @@ public class TracksController {
         return new ApiResponse<>(tracksService.getById(trackId));
     }
 
+    @GetMapping("/duplicate-preview")
+    public ApiResponse<TrackDtos.TrackFileDuplicateResponse> duplicatePreview(@RequestParam String sha256) {
+        return new ApiResponse<>(new TrackDtos.TrackFileDuplicateResponse(tracksService.hasDuplicatePreview(sha256)));
+    }
+
     @PostMapping
     @AllowedRoles({AppRole.PRODUCER, AppRole.ADMIN})
-    public ApiResponse<TrackDtos.TrackSummary> create(@RequestBody TrackDtos.TrackCreateRequest request) {
-        return new ApiResponse<>(tracksService.create(request));
+    public ApiResponse<TrackDtos.TrackSummary> create(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestBody TrackDtos.TrackCreateRequest request
+    ) {
+        return new ApiResponse<>(tracksService.create(request, principal));
     }
 
     @PatchMapping("/{trackId}/lifecycle")

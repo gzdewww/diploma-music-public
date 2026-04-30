@@ -1,5 +1,5 @@
 ﻿import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAppSelector } from '@/app/providers/store/hooks';
 import { selectPurchases } from '@/entities/order/model/order.selectors';
 import {
@@ -72,6 +72,7 @@ const hasExclusiveSale = (track: TrackSummary, purchases: ReturnType<typeof sele
 };
 
 export const StudioTracksPage = () => {
+  const location = useLocation();
   const user = useAppSelector(selectSessionUser);
   const purchases = useAppSelector(selectPurchases);
   const tracksQuery = useGetCatalogTracksQuery({
@@ -83,6 +84,7 @@ export const StudioTracksPage = () => {
   });
   const [updateTrackLifecycle] = useUpdateTrackLifecycleMutation();
   const [pendingTrackId, setPendingTrackId] = useState<string | null>(null);
+  const uploadState = location.state as { uploadedTrackId?: string; uploadStatus?: TrackLifecycleStatus } | null;
 
   const myTracks = useMemo(
     () =>
@@ -111,6 +113,12 @@ export const StudioTracksPage = () => {
 
       {tracksQuery.isLoading ? <LoadingState /> : null}
       {tracksQuery.isError ? <ErrorState message='Не удалось загрузить треки студии.' /> : null}
+
+      {uploadState?.uploadedTrackId ? (
+        <p className='form-hint'>
+          Трек загружен. Статус: {lifecycleLabels[uploadState.uploadStatus ?? 'DRAFT']}.
+        </p>
+      ) : null}
 
       {!tracksQuery.isLoading && !tracksQuery.isError && myTracks.length === 0 ? (
         <EmptyState

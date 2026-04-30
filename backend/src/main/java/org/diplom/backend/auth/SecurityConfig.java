@@ -38,7 +38,7 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/api/tracks/catalog", "/api/tracks/*", "/api/catalog/search").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/tracks/catalog", "/api/tracks/*", "/api/files/*", "/api/catalog/search").permitAll()
                 .requestMatchers(
                     "/api/auth/login/**",
                     "/api/auth/register",
@@ -65,6 +65,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(securityCorsProperties.getAllowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Accept-Ranges", "Content-Length", "Content-Range"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

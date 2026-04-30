@@ -854,10 +854,10 @@
 
 .volume-popover__panel {
   position: absolute;
-  inset-inline-end: 50%;
+  inset-inline-end: 0;
   inset-block-end: calc(100% + 0.7rem);
-  inline-size: 4rem;
-  min-block-size: 12rem;
+  inline-size: 4.25rem;
+  min-block-size: 12.5rem;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   justify-items: center;
@@ -877,9 +877,9 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   opacity: 0;
-  transform: translate(50%, 0.35rem);
+  transform: translateY(0.35rem);
   pointer-events: none;
-  transform-origin: bottom center;
+  transform-origin: bottom right;
   transition:
     opacity var(--motion-fast) var(--easing-standard),
     transform var(--motion-fast) var(--easing-standard);
@@ -888,13 +888,13 @@
 
 .volume-popover:not(.volume-popover--open) .volume-popover__panel {
   opacity: 0;
-  transform: translate(50%, 0.35rem);
+  transform: translateY(0.35rem);
   pointer-events: none;
 }
 
 .volume-popover--open .volume-popover__panel {
   opacity: 1;
-  transform: translate(50%, 0);
+  transform: translateY(0);
   pointer-events: auto;
 }
 
@@ -911,7 +911,7 @@
   appearance: slider-vertical;
   writing-mode: vertical-lr;
   direction: rtl;
-  inline-size: 2.5rem;
+  inline-size: 2.75rem;
   block-size: 8.25rem;
   cursor: pointer;
   margin: 0;

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="008-track-upload-assets" author="codex">
+        <sql><![CDATA[
+            alter table tracks add column if not exists preview_object_id varchar(512);
+            alter table tracks add column if not exists preview_sha256 varchar(128);
+            alter table tracks add column if not exists stems_object_id varchar(512);
+
+            create unique index if not exists idx_tracks_preview_sha256_unique
+              on tracks (preview_sha256);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

@@ -33,6 +33,8 @@ public class TrackDtos {
 
     public record TrackLifecycleRequest(String lifecycleStatus) {}
 
+    public record TrackFileDuplicateResponse(Boolean duplicate) {}
+
     public record TrackCreateRequest(
         String producerId,
         String title,
@@ -40,6 +42,9 @@ public class TrackDtos {
         String key,
         List<String> genres,
         List<String> tags,
+        String previewObjectId,
+        String previewSha256,
+        String stemsObjectId,
         BigDecimal basicPrice,
         BigDecimal premiumPrice,
         BigDecimal exclusivePrice,

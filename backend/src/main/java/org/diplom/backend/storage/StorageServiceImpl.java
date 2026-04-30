@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -23,10 +25,12 @@ public class StorageServiceImpl implements StorageService {
     @Override
     public String upload(FileWrapperVo file) {
         try(InputStream inputStream = new ByteArrayInputStream(file.getBytes())) {
+            String extension = FilenameUtils.getExtension(file.getFileName());
+            String objectName = UUID.randomUUID() + (extension == null || extension.isBlank() ? "" : "." + extension.toLowerCase(Locale.ROOT));
             ObjectWriteResponse objectWriteResponse = minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(storageProperties.getBucket())
-                            .object(file.getFileName())
+                            .object(objectName)
                             .contentType(file.getContentType())
                             .stream(inputStream, inputStream.available(), -1)
                             .build());

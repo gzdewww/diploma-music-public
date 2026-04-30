@@ -25,6 +25,12 @@ public class TrackEntity {
     private String tags;
     @Column(name = "preview_url")
     private String previewUrl;
+    @Column(name = "preview_object_id")
+    private String previewObjectId;
+    @Column(name = "preview_sha256")
+    private String previewSha256;
+    @Column(name = "stems_object_id")
+    private String stemsObjectId;
     @Column(name = "basic_price")
     private BigDecimal basicPrice;
     @Column(name = "premium_price")
@@ -54,6 +60,12 @@ public class TrackEntity {
     public void setTags(String tags) { this.tags = tags; }
     public String getPreviewUrl() { return previewUrl; }
     public void setPreviewUrl(String previewUrl) { this.previewUrl = previewUrl; }
+    public String getPreviewObjectId() { return previewObjectId; }
+    public void setPreviewObjectId(String previewObjectId) { this.previewObjectId = previewObjectId; }
+    public String getPreviewSha256() { return previewSha256; }
+    public void setPreviewSha256(String previewSha256) { this.previewSha256 = previewSha256; }
+    public String getStemsObjectId() { return stemsObjectId; }
+    public void setStemsObjectId(String stemsObjectId) { this.stemsObjectId = stemsObjectId; }
     public BigDecimal getBasicPrice() { return basicPrice; }
     public void setBasicPrice(BigDecimal basicPrice) { this.basicPrice = basicPrice; }
     public BigDecimal getPremiumPrice() { return premiumPrice; }

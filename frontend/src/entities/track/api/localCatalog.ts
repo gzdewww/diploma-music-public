@@ -569,6 +569,8 @@ let localTracks: TrackSummary[] = baseLocalTracks.map((track, index) => {
   });
 });
 
+const localUploadedPreviewHashes = new Set<string>();
+
 const sortTracks = (tracks: TrackSummary[], sort: CatalogTracksParams['sort']) => {
   const copy = [...tracks];
 
@@ -678,7 +680,7 @@ const buildPreviewUrl = (previewFile: File) => {
 
 export const createLocalTrackFromUpload = (
   payload: TrackUploadPayload,
-  options: { producerDisplayName: string; publishNow: boolean },
+  options: { producerDisplayName: string; publishNow: boolean; previewFileHash?: string },
 ): TrackSummary => {
   const lifecycleStatus: TrackLifecycleStatus = options.publishNow ? 'PUBLISHED' : 'DRAFT';
   const nowIso = new Date().toISOString();
@@ -706,7 +708,14 @@ export const createLocalTrackFromUpload = (
   };
 
   localTracks = [nextTrack, ...localTracks];
+  if (options.previewFileHash) {
+    localUploadedPreviewHashes.add(options.previewFileHash);
+  }
   return nextTrack;
+};
+
+export const hasLocalUploadedPreviewHash = (previewFileHash: string) => {
+  return localUploadedPreviewHashes.has(previewFileHash);
 };
 
 export const updateLocalTrackLifecycle = (
