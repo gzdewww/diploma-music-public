@@ -62,5 +62,6 @@ export interface TrackUploadPayload {
   exclusivePrice: number;
   publishNow?: boolean;
   previewFile: File;
+  coverFile?: File;
   stemsArchive?: File;
 }

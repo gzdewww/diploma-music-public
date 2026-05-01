@@ -678,6 +678,18 @@ const buildPreviewUrl = (previewFile: File) => {
   return '/audio/tracks/track-001.mp3';
 };
 
+const buildCoverUrl = (coverFile?: File) => {
+  if (!coverFile) {
+    return undefined;
+  }
+
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    return URL.createObjectURL(coverFile);
+  }
+
+  return undefined;
+};
+
 export const createLocalTrackFromUpload = (
   payload: TrackUploadPayload,
   options: { producerDisplayName: string; publishNow: boolean; previewFileHash?: string },
@@ -689,7 +701,7 @@ export const createLocalTrackFromUpload = (
     id: 'trk-upload-' + Date.now(),
     title: payload.title,
     producerDisplayName: options.producerDisplayName,
-    coverUrl: TEST_COVER_URLS[Math.floor(Math.random() * TEST_COVER_URLS.length)],
+    coverUrl: buildCoverUrl(payload.coverFile),
     genres: payload.genres,
     bpm: payload.bpm,
     key: payload.key,

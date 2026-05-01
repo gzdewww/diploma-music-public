@@ -3,18 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart } from '@/entities/cart/model/cart.slice';
 import { selectCartItems, selectCartTotal } from '@/entities/cart/model/cart.selectors';
+import { useLazyGetLicensesQuery } from '@/entities/license/api/licenses.api';
 import { pushNotification } from '@/entities/notification/model/notification.slice';
+import { useCheckoutMutation } from '@/entities/order/api/orders.api';
 import { buildProducerLedgerId } from '@/entities/order/model/orderIdentity';
 import { selectPurchases } from '@/entities/order/model/order.selectors';
 import { addLicenseRecords, addPurchase, addTransactions } from '@/entities/order/model/order.slice';
 import type { LicenseRecord } from '@/entities/order/model/order.types';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { updateTokenBalance } from '@/entities/session/model/session.slice';
-import { useUpdateTrackLifecycleMutation } from '@/entities/track/api/tracks.api';
 import { env } from '@/shared/config/env';
 import { Button } from '@/shared/ui/button/Button';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 import { PurchasedContentAccess } from '@/widgets/order-access/ui/PurchasedContentAccess';
+import { licenseComparisonOptions } from '@/widgets/track-product/model/licenseComparison';
 
 const PLATFORM_COMMISSION_RATE = 0.15;
 
@@ -22,6 +24,7 @@ export const CheckoutPage = () => {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [createdLicenses, setCreatedLicenses] = useState<LicenseRecord[]>([]);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -29,7 +32,8 @@ export const CheckoutPage = () => {
   const items = useAppSelector(selectCartItems);
   const total = useAppSelector(selectCartTotal);
   const purchases = useAppSelector(selectPurchases);
-  const [updateTrackLifecycle] = useUpdateTrackLifecycleMutation();
+  const [checkout] = useCheckoutMutation();
+  const [loadLicenses] = useLazyGetLicensesQuery();
 
   const hasEnoughTokens = (user?.tokenBalance ?? 0) >= total;
   const exclusiveSoldTrackIds = useMemo(() => {
@@ -64,10 +68,25 @@ export const CheckoutPage = () => {
     }
 
     setIsProcessing(true);
+    setCheckoutError(null);
 
     try {
-      const createdAt = new Date().toISOString();
-      const purchaseId = `ord-${Date.now()}`;
+      const checkoutOrder = await checkout({
+        targetBuyerId: user.id,
+        buyerDisplayName: user.displayName,
+        total,
+        items: items.map((item) => ({
+          trackId: item.trackId,
+          trackTitle: item.title,
+          producerDisplayName: item.producerDisplayName,
+          licenseType: item.license,
+          price: item.price,
+          rights: licenseComparisonOptions.find((option) => option.id === item.license)?.rights ?? [],
+        })),
+      }).unwrap();
+
+      const createdAt = checkoutOrder.createdAt;
+      const purchaseId = checkoutOrder.id;
 
       const purchase = {
         id: purchaseId,
@@ -76,21 +95,11 @@ export const CheckoutPage = () => {
         buyerId: user.id,
         buyerDisplayName: user.displayName,
         items,
+        status: checkoutOrder.status ?? 'COMPLETED',
       };
 
-      const licenses: LicenseRecord[] = items.map((item, index) => ({
-        id: `lic-${purchaseId}-${index}`,
-        purchaseId,
-        issuedAt: createdAt,
-        buyerId: user.id,
-        buyerDisplayName: user.displayName,
-        producerDisplayName: item.producerDisplayName,
-        trackId: item.trackId,
-        trackTitle: item.title,
-        license: item.license,
-        price: item.price,
-        isExclusive: item.license === 'EXCLUSIVE',
-      }));
+      const loadedLicenses = await loadLicenses({ targetBuyerId: user.id }, true).unwrap();
+      const licenses = loadedLicenses.filter((license) => license.purchaseId === purchaseId);
 
       const buyerTransaction = {
         id: `txn-purchase-${purchaseId}`,
@@ -133,18 +142,6 @@ export const CheckoutPage = () => {
       dispatch(addLicenseRecords(licenses));
       dispatch(addTransactions([buyerTransaction, ...producerTransactions]));
 
-      const exclusiveTrackIds = Array.from(
-        new Set(items.filter((item) => item.license === 'EXCLUSIVE').map((item) => item.trackId)),
-      );
-
-      if (exclusiveTrackIds.length > 0) {
-        await Promise.allSettled(
-          exclusiveTrackIds.map((trackId) =>
-            updateTrackLifecycle({ trackId, lifecycleStatus: 'ARCHIVED' }).unwrap(),
-          ),
-        );
-      }
-
       dispatch(updateTokenBalance(user.tokenBalance - total));
       dispatch(clearCart());
       dispatch(
@@ -160,6 +157,8 @@ export const CheckoutPage = () => {
 
       setCreatedLicenses(licenses);
       setIsSuccess(true);
+    } catch {
+      setCheckoutError('Не удалось оформить покупку на сервере. Проверьте баланс и попробуйте снова.');
     } finally {
       setIsProcessing(false);
     }
@@ -240,6 +239,8 @@ export const CheckoutPage = () => {
               Удалите их, чтобы продолжить.
             </small>
           ) : null}
+
+          {checkoutError ? <small className='form-hint form-hint--danger'>{checkoutError}</small> : null}
 
           <Button disabled={!canCheckout} onClick={() => void handleCheckout()}>
             {isProcessing ? 'Оформляем...' : 'Подтвердить покупку'}

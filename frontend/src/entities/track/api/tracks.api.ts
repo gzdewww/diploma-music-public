@@ -22,7 +22,7 @@ export interface TrackLifecycleUpdatePayload {
   lifecycleStatus: TrackLifecycleStatus;
 }
 
-type BackendTrack = Omit<TrackSummary, 'likes' | 'isPublished' | 'isArchived' | 'album' | 'coverUrl'> & {
+type BackendTrack = Omit<TrackSummary, 'likes' | 'isPublished' | 'isArchived' | 'album'> & {
   likesCount?: number;
   purchasesCount?: number;
 };
@@ -32,10 +32,6 @@ interface FileUploadResponse {
   fileName: string;
   size: number;
   contentType: string;
-}
-
-interface DuplicatePreviewResponse {
-  duplicate: boolean;
 }
 
 const unwrap = <T>(result: unknown): T => (result as ApiEnvelope<T>).data;
@@ -55,7 +51,8 @@ const resolveBackendAssetUrl = (url: string) => {
   }
 
   if (url.startsWith('/api/')) {
-    return new URL(url, env.apiBaseUrl).toString();
+    const baseUrl = env.apiBaseUrl.replace(/\/+$/, '');
+    return `${baseUrl}${url}`;
   }
 
   return url;
@@ -68,7 +65,7 @@ const enrich = (track: BackendTrack): TrackSummary => ({
   isPublished: track.lifecycleStatus === 'PUBLISHED',
   isArchived: track.lifecycleStatus === 'ARCHIVED',
   album: undefined,
-  coverUrl: undefined,
+  coverUrl: track.coverUrl ? resolveBackendAssetUrl(track.coverUrl) : undefined,
 });
 
 const shouldUseLocalMock = env.useLocalData && import.meta.env.DEV;
@@ -99,6 +96,17 @@ const toFormData = (file: File) => {
   const formData = new FormData();
   formData.append('file', file);
   return formData;
+};
+
+const toFetchBaseQueryError = (error: unknown): FetchBaseQueryError => {
+  if (error && typeof error === 'object' && 'status' in error) {
+    return error as FetchBaseQueryError;
+  }
+
+  return {
+    status: 'CUSTOM_ERROR',
+    error: error instanceof Error ? error.message : 'Upload failed',
+  } as FetchBaseQueryError;
 };
 
 export const tracksApi = baseApi.injectEndpoints({
@@ -151,9 +159,11 @@ export const tracksApi = baseApi.injectEndpoints({
 
     createTrack: builder.mutation<{ id: string; lifecycleStatus: TrackLifecycleStatus }, TrackUploadPayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
-        const previewFileHash = await calculateFileHash(payload.previewFile);
+        const previewFileHashPromise = calculateFileHash(payload.previewFile);
 
         if (shouldUseLocalMock) {
+          const previewFileHash = await previewFileHashPromise;
+
           if (hasLocalUploadedPreviewHash(previewFileHash)) {
             return { error: duplicateFileError };
           }
@@ -166,34 +176,33 @@ export const tracksApi = baseApi.injectEndpoints({
           return { data: { id: track.id, lifecycleStatus: track.lifecycleStatus } };
         }
 
-        const duplicateResult = await baseQuery({
-          url: '/api/tracks/duplicate-preview',
-          params: { sha256: previewFileHash },
-        });
-        if (duplicateResult.error) return { error: duplicateResult.error as FetchBaseQueryError };
-
-        const duplicate = unwrap<DuplicatePreviewResponse>(duplicateResult.data);
-        if (duplicate.duplicate) {
-          return { error: duplicateFileError };
-        }
-
-        const previewUploadResult = await baseQuery({
-          url: '/api/files/upload',
-          method: 'POST',
-          body: toFormData(payload.previewFile),
-        });
-        if (previewUploadResult.error) return { error: previewUploadResult.error as FetchBaseQueryError };
-        const previewUpload = unwrap<FileUploadResponse>(previewUploadResult.data);
-
-        let stemsUpload: FileUploadResponse | undefined;
-        if (payload.stemsArchive) {
-          const stemsUploadResult = await baseQuery({
+        const uploadFile = async (file: File) => {
+          const uploadResult = await baseQuery({
             url: '/api/files/upload',
             method: 'POST',
-            body: toFormData(payload.stemsArchive),
+            body: toFormData(file),
           });
-          if (stemsUploadResult.error) return { error: stemsUploadResult.error as FetchBaseQueryError };
-          stemsUpload = unwrap<FileUploadResponse>(stemsUploadResult.data);
+
+          if (uploadResult.error) {
+            throw uploadResult.error;
+          }
+
+          return unwrap<FileUploadResponse>(uploadResult.data);
+        };
+
+        let previewFileHash: string;
+        let previewUpload: FileUploadResponse;
+        let stemsUpload: FileUploadResponse | undefined;
+        let coverUpload: FileUploadResponse | undefined;
+        try {
+          [previewFileHash, previewUpload, stemsUpload, coverUpload] = await Promise.all([
+            previewFileHashPromise,
+            uploadFile(payload.previewFile),
+            payload.stemsArchive ? uploadFile(payload.stemsArchive) : Promise.resolve(undefined),
+            payload.coverFile ? uploadFile(payload.coverFile) : Promise.resolve(undefined),
+          ]);
+        } catch (error) {
+          return { error: toFetchBaseQueryError(error) };
         }
 
         const result = await baseQuery({
@@ -208,6 +217,7 @@ export const tracksApi = baseApi.injectEndpoints({
             previewObjectId: previewUpload.id,
             previewSha256: previewFileHash,
             stemsObjectId: stemsUpload?.id,
+            coverObjectId: coverUpload?.id,
             basicPrice: payload.basicPrice,
             premiumPrice: payload.premiumPrice,
             exclusivePrice: payload.exclusivePrice,

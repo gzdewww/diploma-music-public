@@ -12,6 +12,10 @@ import org.diplom.backend.vo.FileWrapperVo;
 public class ValidateUtil {
 
     private static final Map<String, Long> UPLOAD_SIZE_LIMITS_BYTES = Map.of(
+        "jpg", 10L * 1024 * 1024,
+        "jpeg", 10L * 1024 * 1024,
+        "png", 10L * 1024 * 1024,
+        "webp", 10L * 1024 * 1024,
         "mp3", 30L * 1024 * 1024,
         "wav", 80L * 1024 * 1024,
         "zip", 200L * 1024 * 1024
@@ -40,11 +44,14 @@ public class ValidateUtil {
 
         String extension = StringUtils.lowerCase(StringUtils.trimToEmpty(file.getExtension()), Locale.ROOT);
         if (!UPLOAD_SIZE_LIMITS_BYTES.containsKey(extension)) {
-            throw new IncorrectFormatException("Unsupported file extension. Allowed: mp3, wav, zip");
+            throw new IncorrectFormatException("Unsupported file extension. Allowed: mp3, wav, zip, jpg, jpeg, png, webp");
         }
 
         String contentType = StringUtils.trimToEmpty(file.getContentType());
         boolean isContentTypeValid = switch (extension) {
+            case "jpg", "jpeg" -> StringUtils.equalsAnyIgnoreCase(contentType, "image/jpeg", "image/jpg");
+            case "png" -> StringUtils.equalsAnyIgnoreCase(contentType, "image/png");
+            case "webp" -> StringUtils.equalsAnyIgnoreCase(contentType, "image/webp");
             case "mp3" -> StringUtils.equalsAnyIgnoreCase(contentType, "audio/mpeg", "audio/mp3");
             case "wav" -> StringUtils.equalsAnyIgnoreCase(contentType, "audio/x-wav", "audio/wav", "audio/wave");
             case "zip" -> StringUtils.equalsAnyIgnoreCase(contentType, "application/zip", "application/x-zip-compressed");

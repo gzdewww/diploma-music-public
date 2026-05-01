@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="009-seed-beatstars-genre-dictionary" author="codex">
+        <sql><![CDATA[
+            insert into genre (name) values
+              ('Afrobeats'),
+              ('Afro Trap'),
+              ('Amapiano'),
+              ('Boom Bap'),
+              ('Cinematic'),
+              ('Cloud Rap'),
+              ('Country Rap'),
+              ('Dancehall'),
+              ('Deep House'),
+              ('Drill'),
+              ('Drum & Bass'),
+              ('Dubstep'),
+              ('East Coast'),
+              ('EDM Trap'),
+              ('Electronic'),
+              ('Future Bass'),
+              ('Funk'),
+              ('Gospel'),
+              ('Grime'),
+              ('Hip-Hop'),
+              ('House'),
+              ('Hyperpop'),
+              ('Instrumental'),
+              ('Jazz'),
+              ('Jersey Club'),
+              ('Latin Trap'),
+              ('Lo-Fi'),
+              ('Melodic Trap'),
+              ('Phonk'),
+              ('Pop'),
+              ('R&B'),
+              ('R&B Trap'),
+              ('Reggaeton'),
+              ('Rock'),
+              ('Soul'),
+              ('Techno'),
+              ('Trap'),
+              ('Trap Soul'),
+              ('UK Drill'),
+              ('West Coast')
+            on conflict (name) do nothing;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

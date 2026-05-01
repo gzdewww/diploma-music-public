@@ -2,6 +2,7 @@
 import { IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import { useGetLicensesQuery } from '@/entities/license/api/licenses.api';
 import {
   selectLicensesByBuyer,
   selectPurchases,
@@ -16,6 +17,7 @@ import { changeTokenBalanceBy } from '@/entities/session/model/session.slice';
 import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
 import { toggleProducerFollow } from '@/entities/subscription/model/subscription.slice';
 import { normalizeProducerFollowKey } from '@/entities/subscription/model/subscription.types';
+import { useTopUpMutation } from '@/entities/transaction/api/transactions.api';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import {
@@ -110,7 +112,7 @@ export const ProfilePage = () => {
   const targetBuyerId = sessionUser?.id ?? '';
   const buyerName = sessionUser?.displayName ?? '';
 
-  const buyerLicenses = useAppSelector(selectLicensesByBuyer(targetBuyerId));
+  const localBuyerLicenses = useAppSelector(selectLicensesByBuyer(targetBuyerId));
   const buyerTransactionsById = useAppSelector(selectTransactionsByUserId(targetBuyerId));
   const buyerTransactionsByDisplayName = useAppSelector(selectTransactionsByUserDisplayName(buyerName));
 
@@ -121,9 +123,25 @@ export const ProfilePage = () => {
   const [updateProfile, updateProfileState] = useUpdateUserProfileMutation();
   const [requestVerification, requestVerificationState] = useRequestUserVerificationMutation();
   const [reviewVerification, reviewVerificationState] = useReviewUserVerificationMutation();
+  const [topUp] = useTopUpMutation();
+  const licensesQuery = useGetLicensesQuery({ targetBuyerId }, { skip: !targetBuyerId });
 
   const tracksQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 250, sort: 'popular' });
   const allTracks = useMemo(() => tracksQuery.data?.items ?? [], [tracksQuery.data?.items]);
+
+  const buyerLicenses = useMemo(() => {
+    const map = new Map<string, typeof localBuyerLicenses[number]>();
+
+    localBuyerLicenses.forEach((license) => {
+      map.set(license.id, license);
+    });
+
+    (licensesQuery.data ?? []).forEach((license) => {
+      map.set(license.id, license);
+    });
+
+    return Array.from(map.values()).sort((a, b) => +new Date(b.issuedAt) - +new Date(a.issuedAt));
+  }, [licensesQuery.data, localBuyerLicenses]);
 
   const myPurchases = useMemo(() => {
     if (!sessionUser) {
@@ -332,31 +350,39 @@ export const ProfilePage = () => {
     );
   };
 
-  const handleTopUp = (amount: number) => {
+  const handleTopUp = async (amount: number) => {
     if (!sessionUser || amount <= 0) {
       return;
     }
 
-    const createdAt = new Date().toISOString();
+    try {
+      const transaction = await topUp({
+        userId: sessionUser.id,
+        amount,
+        note: 'Пополнение через mock payment gateway.',
+      }).unwrap();
 
-    dispatch(changeTokenBalanceBy(amount));
-    dispatch(
-      addTransactions([
-        {
-          id: `txn-topup-${createdAt}`,
-          createdAt,
-          userId: sessionUser.id,
-          userDisplayName: sessionUser.displayName,
-          type: 'TOP_UP',
-          direction: 'CREDIT',
-          amount,
-          status: 'COMPLETED',
-          note: 'Пополнение через mock payment gateway.',
-        },
-      ]),
-    );
+      dispatch(changeTokenBalanceBy(amount));
+      dispatch(
+        addTransactions([
+          {
+            id: transaction.id,
+            createdAt: transaction.createdAt,
+            userId: transaction.userId,
+            userDisplayName: sessionUser.displayName,
+            type: 'TOP_UP',
+            direction: transaction.direction,
+            amount: Number(transaction.amount),
+            status: 'COMPLETED',
+            note: transaction.note,
+          },
+        ]),
+      );
 
-    setTopUpStatus(`Баланс пополнен на ${amount} ток.`);
+      setTopUpStatus(`Баланс пополнен на ${amount} ток.`);
+    } catch {
+      setTopUpStatus('Не удалось пополнить баланс на сервере. Повторите попытку.');
+    }
   };
 
   const handleSaveProfile = async (patch: UserProfilePatch) => {

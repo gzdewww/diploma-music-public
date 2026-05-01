@@ -443,12 +443,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 0.65fr);
   gap: var(--space-4);
+  align-items: start;
 }
 
 .profile-layout__main,
 .profile-layout__side {
   display: grid;
   gap: var(--space-4);
+}
+
+.profile-layout__side {
+  align-self: start;
 }
 
 .profile-block {

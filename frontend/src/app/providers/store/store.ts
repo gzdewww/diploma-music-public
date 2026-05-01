@@ -35,38 +35,9 @@ const persistedState = loadState();
 
 const preloadedState = persistedState
   ? {
-      ...persistedState,
       player: {
         ...playerSlice.getInitialState(),
         ...(persistedState.player ?? {}),
-      },
-      engagement: {
-        ...engagementSlice.getInitialState(),
-        ...(persistedState.engagement ?? {}),
-      },
-      messaging: {
-        ...messageSlice.getInitialState(),
-        ...(persistedState.messaging ?? {}),
-      },
-      moderation: {
-        ...moderationSlice.getInitialState(),
-        ...(persistedState.moderation ?? {}),
-      },
-      notifications: {
-        ...notificationSlice.getInitialState(),
-        ...(persistedState.notifications ?? {}),
-      },
-      orders: {
-        ...orderSlice.getInitialState(),
-        ...(persistedState.orders ?? {}),
-      },
-      subscriptions: {
-        ...subscriptionSlice.getInitialState(),
-        ...(persistedState.subscriptions ?? {}),
-      },
-      userProfiles: {
-        ...userProfileSlice.getInitialState(),
-        ...(persistedState.userProfiles ?? {}),
       },
     }
   : undefined;
@@ -80,17 +51,9 @@ export const store = configureStore({
 
 store.subscribe(() => {
   saveState({
-    cart: store.getState().cart,
     player: {
       volume: store.getState().player.volume,
     },
-    engagement: store.getState().engagement,
-    messaging: store.getState().messaging,
-    moderation: store.getState().moderation,
-    notifications: store.getState().notifications,
-    orders: store.getState().orders,
-    subscriptions: store.getState().subscriptions,
-    userProfiles: store.getState().userProfiles,
   });
 });
 

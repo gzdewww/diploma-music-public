@@ -1,30 +1,33 @@
 /*
-  Material Recovery Layer
-  Goal: keep rich ambient backgrounds, restore dense premium content blocks.
-
-  A. True Glass      -> floating overlays only
-  B. Translucent     -> shell chrome only
-  C. Solid/NearSolid -> content/data layer
+  Material System — 5 tiers
+  ─────────────────────────
+    0  Ambient    page background / palette stage (body, .app-layout::before/after)
+    1  Solid      flat content, dense data, forms — NO backdrop-filter
+    2  Chrome     persistent shell — light translucency + blur
+    3  Glass      floating / contextual — strong blur + specular
+    4  Spotlight  palette-driven hero / now-playing — palette as fill, NO blur
 
   Rules:
-  - Glass (A) only for floating UI: dropdowns, modals, drawers, tooltips.
-  - Shell chrome (B) may use soft translucency; avoid using it for data-dense blocks.
-  - Content surfaces (C) must stay solid/translucent without blur to preserve readability.
-  - Do not add global late overrides with !important for background/backdrop-filter;
-    update the relevant A/B/C layer definition instead.
+  - Glass is reserved for surfaces that semantically float ABOVE the page
+    (modals, drawers, dropdowns, tooltips, popovers). It must stay rare to
+    keep its meaning. Never apply it to inline content or rows.
+  - Solid is the default for content. Subtle palette tint via border and
+    hover, never as primary fill — readability first.
+  - Chrome anchors the layout (header, mini-player, sidebar surface).
+  - Spotlight is where the track palette is allowed to dominate
+    (hero blocks, fullscreen player, showcase).
+  - Don't add background/backdrop-filter overrides with !important;
+    update the relevant tier definition instead.
 */
 
 :root,
 [data-theme='dark'] {
-  --material-motion-fast: 180ms;
-  --material-motion-base: 300ms;
-  --material-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-
+  /* Tier 3 — Glass tokens */
   --glass-radius-lg: 1.25rem;
   --glass-radius-md: 1rem;
   --glass-fill-rgb: 12 12 13;
-  --glass-fill-alpha-top: 0.4;
-  --glass-fill-alpha-bottom: 0.26;
+  --glass-fill-alpha-top: 0.42;
+  --glass-fill-alpha-bottom: 0.28;
   --glass-border-top: rgb(255 255 255 / 0.18);
   --glass-border-mid: rgb(255 255 255 / 0.1);
   --glass-border-bottom: rgb(255 255 255 / 0.06);
@@ -40,31 +43,22 @@
     inset 0 -0.0625rem 0 rgb(255 255 255 / 0.06),
     inset 0 0 0 0.0625rem rgb(255 255 255 / 0.08);
 
+  /* Tier 2 — Chrome tokens */
   --translucent-fill-rgb: 12 12 14;
-  --translucent-alpha-top: 0.72;
-  --translucent-alpha-bottom: 0.58;
+  --translucent-alpha-top: 0.78;
+  --translucent-alpha-bottom: 0.66;
   --translucent-border: rgb(255 255 255 / 0.08);
   --translucent-highlight: rgb(255 255 255 / 0.06);
-  --translucent-blur: 0.95rem;
+  --translucent-blur: 0.85rem;
   --translucent-shadow:
     0 0.95rem 1.9rem -1.05rem rgb(0 0 0 / 0.44),
     0 0.2rem 0.6rem rgb(0 0 0 / 0.16);
-
-  --solid-content-bg-top: color-mix(in srgb, rgb(18 18 20 / 0.82) 86%, rgb(206 173 121 / 0.14) 14%);
-  --solid-content-bg-bottom: rgb(10 10 12 / 0.74);
-  --solid-content-border: color-mix(in srgb, rgb(255 255 255 / 0.14) 58%, rgb(206 173 121 / 0.22) 42%);
-  --solid-content-shadow: 0 0.85rem 1.8rem -1.35rem rgb(0 0 0 / 0.42);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root,
-  [data-theme='dark'] {
-    --material-motion-fast: 0ms;
-    --material-motion-base: 0ms;
-  }
-}
-
-/* Smooth palette handoff without over-animating the whole UI */
+/* Smooth palette handoff on track change.
+   Limited to surfaces whose appearance actually depends on the palette.
+   Note: the volume popover is intentionally excluded — it owns its own
+   opacity/transform transition for its open/close motion. */
 .app-layout :is(
   .app-header,
   .app-sidebar__surface,
@@ -72,26 +66,28 @@
   .mini-player-dock,
   .app-header__dropdown-menu,
   .modal-panel,
-  .drawer-panel--glass,
-  .cover-viewer-panel,
-  .tooltip__bubble
+  .drawer-panel,
+  .tooltip__bubble,
+  .surface--spotlight,
+  .discovery-hero,
+  .collection-hero,
+  .profile-hero,
+  .track-product-showcase,
+  .track-showcase
 ) {
-  transition:
-    background var(--material-motion-base) var(--material-easing),
-    border-color var(--material-motion-base) var(--material-easing),
-    box-shadow var(--material-motion-base) var(--material-easing),
-    color var(--material-motion-fast) var(--material-easing),
-    opacity var(--material-motion-fast) var(--material-easing);
+  transition: var(--material-palette-transition);
 }
 
-/* ------------------------------
-   A. TRUE LIQUID GLASS (floating)
------------------------------- */
+/* ============================================================
+   Tier 3 — TRUE GLASS (floating / contextual)
+   Reserved for surfaces that float above the page.
+============================================================ */
 .app-header__dropdown-menu,
 .modal-panel,
-.drawer-panel--glass,
-.cover-viewer-panel,
-.tooltip__bubble {
+.drawer-panel,
+.tooltip__bubble,
+.volume-popover__panel,
+.surface--glass {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -110,7 +106,7 @@
     ),
     radial-gradient(
       120% 120% at 84% 0%,
-      rgb(206 173 121 / 0.16) 0%,
+      rgb(var(--dynamic-rgb) / 0.14) 0%,
       transparent 42%
     );
   box-shadow: var(--glass-shadow);
@@ -126,9 +122,10 @@
 
 .app-header__dropdown-menu::before,
 .modal-panel::before,
-.drawer-panel--glass::before,
-.cover-viewer-panel::before,
-.tooltip__bubble::before {
+.drawer-panel::before,
+.tooltip__bubble::before,
+.volume-popover__panel::before,
+.surface--glass::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -143,14 +140,15 @@
       transparent 74%,
       var(--glass-border-bottom) 100%
     );
-  opacity: 0.96;
+  opacity: 0.94;
 }
 
 .app-header__dropdown-menu::after,
 .modal-panel::after,
-.drawer-panel--glass::after,
-.cover-viewer-panel::after,
-.tooltip__bubble::after {
+.drawer-panel::after,
+.tooltip__bubble::after,
+.volume-popover__panel::after,
+.surface--glass::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -165,27 +163,33 @@
     ),
     linear-gradient(180deg, rgb(255 255 255 / 0.08) 0%, transparent 24%);
   mix-blend-mode: screen;
-  opacity: 0.92;
+  opacity: 0.9;
 }
 
 .tooltip__bubble {
   border-radius: var(--glass-radius-md);
 }
 
-/* ------------------------------
-   B. TRANSLUCENT CHROME (shell)
------------------------------- */
+/* Dropdown menu sits over busy header/page content and contains text rows —
+   bump fill opacity so labels stay legible while keeping the backdrop blur. */
+.app-header__dropdown-menu {
+  --glass-fill-alpha-top: 0.78;
+  --glass-fill-alpha-bottom: 0.7;
+  border-color: color-mix(in srgb, var(--glass-border-bottom) 60%, rgb(var(--dynamic-border-rgb)) 40%);
+}
+
+/* ============================================================
+   Tier 2 — TRANSLUCENT CHROME (persistent shell)
+   Anchors the layout. Light blur, palette tint via border.
+============================================================ */
 .app-header,
 .mini-player,
 .mini-player-dock,
-.catalog-toolbar,
-.discovery-hero,
-.profile-hero,
-.drawer-panel:not(.drawer-panel--glass) {
+.app-sidebar__surface {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 0.0625rem solid color-mix(in srgb, var(--translucent-border) 58%, rgb(206 173 121 / 0.26) 42%);
+  border: 0.0625rem solid color-mix(in srgb, var(--translucent-border) 58%, rgb(var(--dynamic-border-rgb) / 0.42) 42%);
   background:
     linear-gradient(
       180deg,
@@ -194,168 +198,249 @@
     ),
     radial-gradient(
       122% 118% at 84% 0%,
-      rgb(206 173 121 / 0.12) 0%,
+      rgb(var(--dynamic-rgb) / 0.1) 0%,
       transparent 42%
     );
   box-shadow: var(--translucent-shadow);
-  backdrop-filter: blur(var(--translucent-blur)) saturate(132%);
-  -webkit-backdrop-filter: blur(var(--translucent-blur)) saturate(132%);
+  backdrop-filter: blur(var(--translucent-blur)) saturate(128%);
+  -webkit-backdrop-filter: blur(var(--translucent-blur)) saturate(128%);
 }
 
 .app-header::before,
 .mini-player::before,
 .mini-player-dock::before,
-.catalog-toolbar::before,
-.discovery-hero::before,
-.profile-hero::before,
-.drawer-panel:not(.drawer-panel--glass)::before {
+.app-sidebar__surface::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(180deg, var(--translucent-highlight) 0%, transparent 24%);
+  background: linear-gradient(180deg, var(--translucent-highlight) 0%, transparent 22%);
 }
 
+/* Header & mini-player are full-bleed bars — no rounded edges or border on full bar. */
 .app-header,
 .mini-player,
 .mini-player-dock {
-  border: 0;
+  border-inline: 0;
 }
 
+.app-sidebar__surface {
+  border-radius: var(--glass-radius-lg);
+}
 
-/* ------------------------------
-   C. SOLID / NEAR-SOLID CONTENT
------------------------------- */
-/* Never glass for dense content blocks */
-:where(
+/* Position children above ::before highlight. */
+.app-header > *,
+.mini-player > *,
+.mini-player-dock > *,
+.app-sidebar__surface > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ============================================================
+   Tier 1 — SOLID (flat content, dense data, forms)
+   Default for content. NO backdrop-filter. Palette = border + hover.
+============================================================ */
+.app-layout :is(
   .panel,
   .license-card,
   .license-explain,
-  .comment-item,
-  .comments-section__composer,
-  .track-showcase,
+  .license-details__card,
+  .license-details__column ul,
+  .track-table,
   .track-row,
   .track-table__row,
-  .track-table,
+  .related-track-card,
+  .track-metadata__fact,
   .profile-block,
   .profile-summary-card,
   .profile-transaction,
   .profile-account-list li,
   .purchased-content__item,
-  .quick-cart__item,
   .quick-cart__meta,
+  .quick-cart__item,
   .search-result,
+  .studio-stat-card,
+  .messages-sidebar,
+  .messages-thread,
+  .purchase-panel,
+  .producer-card,
+  .moderation-card,
+  .auth-card,
+  .auth-demo,
+  .followed-feed,
+  .followed-feed-events,
+  .active-filters,
+  .notifications-panel__item,
+  .surface--solid
+),
+.overlay :is(
+  .panel,
+  .license-card,
+  .license-explain,
   .license-details__card,
   .license-details__column ul,
-  .input,
-  .select,
-  .textarea
+  .track-table,
+  .track-row,
+  .track-table__row,
+  .related-track-card,
+  .track-metadata__fact,
+  .profile-block,
+  .profile-summary-card,
+  .profile-transaction,
+  .profile-account-list li,
+  .purchased-content__item,
+  .quick-cart__meta,
+  .quick-cart__item,
+  .search-result,
+  .studio-stat-card,
+  .purchase-panel,
+  .notifications-panel__item,
+  .surface--solid
 ) {
+  border: 0.0625rem solid var(--solid-border);
+  background:
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(120% 110% at 92% 0%, rgb(var(--solid-tint-rgb) / 0.06), transparent 52%);
+  box-shadow: var(--solid-shadow);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background:
-    linear-gradient(
-      180deg,
-      var(--solid-content-bg-top),
-      var(--solid-content-bg-bottom)
-    );
-  border-color: var(--solid-content-border);
-  box-shadow: var(--solid-content-shadow);
 }
 
-/* Sidebar: dense anchor surface, especially against track ambient */
-.app-layout .app-sidebar__surface,
-.app-layout--mode-media .app-sidebar__surface {
-  overflow: hidden;
-  border-radius: var(--glass-radius-lg);
-  border-color: color-mix(in srgb, var(--color-border) 78%, black 22%);
+/* Compact rows get a slightly tighter shadow. */
+.app-layout :is(
+  .track-row,
+  .track-table__row,
+  .related-track-card,
+  .track-metadata__fact,
+  .profile-transaction,
+  .profile-account-list li,
+  .quick-cart__item,
+  .search-result,
+  .notifications-panel__item
+),
+.overlay :is(
+  .track-row,
+  .track-table__row,
+  .related-track-card,
+  .track-metadata__fact,
+  .profile-transaction,
+  .profile-account-list li,
+  .quick-cart__item,
+  .search-result,
+  .notifications-panel__item
+) {
+  box-shadow: 0 0.4rem 0.9rem -0.85rem rgb(0 0 0 / 0.42);
+}
+
+/* Hover: palette tint on border + soft fill lift. */
+.app-layout :is(
+  .track-row:hover,
+  .track-table__row:hover,
+  .related-track-card:hover,
+  .quick-cart__item:hover,
+  .search-result:hover,
+  .producer-card:hover,
+  .notifications-panel__item:hover
+) {
+  border-color: var(--solid-border-soft);
   background:
-    linear-gradient(
-      180deg,
-      rgb(14 14 16 / 0.78),
-      rgb(10 10 12 / 0.68)
-    );
-  box-shadow:
-    0 1.3rem 2.5rem -1.3rem rgb(0 0 0 / 0.86),
-    inset 0 0.0625rem 0 rgb(255 255 255 / 0.04);
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(120% 110% at 92% 0%, var(--solid-hover-tint), transparent 56%);
+}
+
+/* Sidebar internals — Solid with palette tint, no blur. */
+.app-layout .app-sidebar :where(
+  .app-sidebar__profile,
+  .app-sidebar__profile-balance,
+  .app-sidebar__metric-link,
+  .app-sidebar__link,
+  .app-sidebar__quick-action
+) {
+  border: 0.0625rem solid var(--solid-border);
+  background: color-mix(in srgb, var(--card) 92%, rgb(var(--dynamic-surface-rgb)) 8%);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 .app-layout .app-sidebar :where(
-  .app-sidebar__profile,
-  .app-sidebar__metric-link,
-  .app-sidebar__profile-balance,
-  .app-sidebar__link,
-  .app-sidebar__quick-action
+  .app-sidebar__metric-link--active,
+  .app-sidebar__metric-link:hover,
+  .app-sidebar__link--active,
+  .app-sidebar__link:hover
 ) {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 60%, var(--color-border-soft));
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-rgb)) 32%, var(--card));
+}
+
+/* ============================================================
+   Tier 4 — SPOTLIGHT (palette-driven hero / now-playing)
+   Palette dominates. NO blur — let the cover art breathe.
+============================================================ */
+.discovery-hero,
+.collection-hero,
+.profile-hero,
+.catalog-toolbar,
+.track-product-showcase,
+.track-showcase,
+.surface--spotlight {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0.0625rem solid var(--spotlight-border);
+  border-radius: var(--glass-radius-lg);
   background:
-    linear-gradient(
-      180deg,
-      rgb(18 18 20 / 0.72),
-      rgb(12 12 14 / 0.62)
-    );
-  border-color: color-mix(in srgb, var(--color-border) 72%, rgb(206 173 121 / 0.42) 28%);
+    radial-gradient(
+      120% 100% at 88% 0%,
+      rgb(var(--dynamic-rgb) / 0.22) 0%,
+      transparent 56%
+    ),
+    radial-gradient(
+      110% 100% at 8% 100%,
+      rgb(var(--dynamic-glow-rgb) / 0.16) 0%,
+      transparent 58%
+    ),
+    linear-gradient(180deg, var(--spotlight-bg-top), var(--spotlight-bg-bottom));
+  box-shadow: var(--spotlight-glow);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.app-layout .app-sidebar :where(.app-sidebar__metric-link--active, .app-sidebar__metric-link:hover, .app-sidebar__link--active, .app-sidebar__link:hover) {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, rgb(206 173 121 / 0.28) 42%, rgb(20 20 22 / 0.84)),
-      color-mix(in srgb, rgb(206 173 121 / 0.22) 34%, rgb(13 13 15 / 0.74))
-    );
-  border-color: color-mix(in srgb, rgb(206 173 121 / 0.62), var(--color-border-soft));
+.discovery-hero::before,
+.collection-hero::before,
+.profile-hero::before,
+.catalog-toolbar::before,
+.track-product-showcase::before,
+.track-showcase::before,
+.surface--spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06) 0%, transparent 22%);
 }
 
-/* Keep track-page blocks adaptive through tint, not transparency */
-.track-page :where(
-  .panel,
-  .license-card,
-  .license-explain,
-  .track-metadata__fact,
-  .comments-section__composer,
-  .comment-item,
-  .related-track-card,
-  .purchase-panel
-) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+.discovery-hero > *,
+.collection-hero > *,
+.profile-hero > *,
+.catalog-toolbar > *,
+.track-product-showcase > *,
+.track-showcase > *,
+.surface--spotlight > * {
+  position: relative;
+  z-index: 1;
 }
 
-/* Header account chip geometry */
-.app-header__dropdown > summary.app-header__dropdown-trigger {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-block-size: var(--control-size);
-  block-size: var(--control-size);
-  min-inline-size: 11rem;
-  padding-inline: 0.5rem 0.625rem;
-  padding-block: 0;
+/* Catalog toolbar is a horizontal bar, not a hero — quieter shadow. */
+.catalog-toolbar {
+  box-shadow: var(--solid-shadow);
 }
 
-.app-header__dropdown > summary.app-header__dropdown-trigger .app-header__dropdown-identity {
-  min-inline-size: 0;
-  display: grid;
-  align-content: center;
-  gap: 0.0625rem;
-  line-height: 1.05;
-}
-
-.app-header__dropdown > summary.app-header__dropdown-trigger :is(
-  .app-header__user-avatar,
-  .app-header__dropdown-name,
-  .app-header__dropdown-role,
-  .app-header__dropdown-chevron
-) {
-  align-self: center;
-}
-
-/* Dynamic control accents */
+/* ============================================================
+   Mini-player accents (palette-driven controls inside Chrome)
+============================================================ */
 .mini-player .button--primary {
   background: color-mix(in srgb, rgb(var(--dynamic-rgb)) 78%, rgb(var(--dynamic-soft-rgb)) 22%);
   border-color: color-mix(in srgb, rgb(var(--dynamic-strong-rgb)) 62%, rgb(var(--dynamic-border-rgb)) 38%);
@@ -378,63 +463,7 @@
   color: var(--track-accent-strong);
 }
 
-/* Fallback */
-@supports not ((backdrop-filter: blur(1rem)) or (-webkit-backdrop-filter: blur(1rem))) {
-  .app-header__dropdown-menu,
-  .modal-panel,
-  .drawer-panel--glass,
-  .cover-viewer-panel,
-  .tooltip__bubble,
-  .app-header,
-  .mini-player,
-  .mini-player-dock,
-  .catalog-toolbar,
-  .discovery-hero,
-  .profile-hero {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  .app-header__dropdown-menu,
-  .modal-panel,
-  .drawer-panel--glass,
-  .cover-viewer-panel,
-  .tooltip__bubble {
-    --glass-fill-alpha-top: 0.56;
-    --glass-fill-alpha-bottom: 0.44;
-  }
-
-  .app-header,
-  .mini-player,
-  .mini-player-dock,
-  .catalog-toolbar,
-  .discovery-hero,
-  .profile-hero,
-  .drawer-panel:not(.drawer-panel--glass) {
-    --translucent-alpha-top: 0.82;
-    --translucent-alpha-bottom: 0.72;
-  }
-}
-
-@media (max-width: 48rem) {
-  .app-header__dropdown > summary.app-header__dropdown-trigger {
-    inline-size: var(--control-size);
-    min-inline-size: var(--control-size);
-    justify-content: center;
-    padding-inline: 0.375rem;
-  }
-
-  .app-header__dropdown > summary.app-header__dropdown-trigger .app-header__dropdown-identity {
-    display: none;
-  }
-}
-
-
-
-
-
-
-/* Mini-player control chips: unified translucent glass background */
+/* Mini-player control chips: translucent glass background unified. */
 .mini-player :where(.mini-player__transport, .mini-player__modes) .button--icon-only,
 .mini-player-dock__actions .button--icon-only {
   border-color: color-mix(in srgb, var(--translucent-border) 58%, rgb(var(--dynamic-border-rgb)) 42%);
@@ -502,7 +531,90 @@
     inset 0 0.0625rem 0 rgb(255 255 255 / 0.08);
 }
 
-/* Shell positioning must win after the material layer. */
+/* ============================================================
+   Header chip geometry (kept after material rules)
+============================================================ */
+.app-header__dropdown > summary.app-header__dropdown-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--control-size);
+  block-size: var(--control-size);
+  min-inline-size: 11rem;
+  padding-inline: 0.5rem 0.625rem;
+  padding-block: 0;
+}
+
+.app-header__dropdown > summary.app-header__dropdown-trigger .app-header__dropdown-identity {
+  min-inline-size: 0;
+  display: grid;
+  align-content: center;
+  gap: 0.0625rem;
+  line-height: 1.05;
+}
+
+.app-header__dropdown > summary.app-header__dropdown-trigger :is(
+  .app-header__user-avatar,
+  .app-header__dropdown-name,
+  .app-header__dropdown-role,
+  .app-header__dropdown-chevron
+) {
+  align-self: center;
+}
+
+@media (max-width: 48rem) {
+  .app-header__dropdown > summary.app-header__dropdown-trigger {
+    inline-size: var(--control-size);
+    min-inline-size: var(--control-size);
+    justify-content: center;
+    padding-inline: 0.375rem;
+  }
+
+  .app-header__dropdown > summary.app-header__dropdown-trigger .app-header__dropdown-identity {
+    display: none;
+  }
+}
+
+/* ============================================================
+   Fallbacks (no backdrop-filter support)
+============================================================ */
+@supports not ((backdrop-filter: blur(1rem)) or (-webkit-backdrop-filter: blur(1rem))) {
+  .app-header__dropdown-menu,
+  .modal-panel,
+  .drawer-panel,
+  .tooltip__bubble,
+  .volume-popover__panel,
+  .surface--glass,
+  .app-header,
+  .mini-player,
+  .mini-player-dock,
+  .app-sidebar__surface {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .app-header__dropdown-menu,
+  .modal-panel,
+  .drawer-panel,
+  .tooltip__bubble,
+  .volume-popover__panel,
+  .surface--glass {
+    --glass-fill-alpha-top: 0.6;
+    --glass-fill-alpha-bottom: 0.46;
+  }
+
+  .app-header,
+  .mini-player,
+  .mini-player-dock,
+  .app-sidebar__surface {
+    --translucent-alpha-top: 0.88;
+    --translucent-alpha-bottom: 0.78;
+  }
+}
+
+/* ============================================================
+   Shell positioning — must win after material layer
+============================================================ */
 .app-header {
   position: sticky;
   inset-block-start: 0;
@@ -526,8 +638,8 @@
   overscroll-behavior: contain;
   border: 0;
   background:
-    radial-gradient(circle at 50% -18%, rgb(var(--dynamic-glow-rgb) / 0.28), transparent 42%),
-    radial-gradient(circle at 16% 22%, rgb(var(--dynamic-rgb) / 0.16), transparent 36%),
+    radial-gradient(circle at 50% -18%, rgb(var(--dynamic-glow-rgb) / 0.32), transparent 44%),
+    radial-gradient(circle at 16% 22%, rgb(var(--dynamic-rgb) / 0.18), transparent 38%),
     linear-gradient(180deg, rgb(13 14 17 / 0.98), rgb(8 9 11 / 0.99));
 }
 
@@ -847,113 +959,170 @@
   block-size: 2.875rem;
 }
 
+/* ============================================================
+   Volume popover — vertical slider, click-triggered
+   ─────────────────────────────────────────────────────────────
+   Layout:    fixed-size panel anchored to right edge of trigger
+   Material:  Tier 3 Glass via top selector + opacity bump here
+   Slider:    physical width/height to avoid writing-mode pitfalls;
+              `writing-mode: vertical-lr` only orients the input;
+              track/thumb get a fully custom paint (filled = palette,
+              empty = dim white) using --volume-progress (set by JS
+              as `${percentage}%` on the .volume-popover root).
+============================================================ */
 .volume-popover {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
+/* Panel — geometry + glass override */
 .volume-popover__panel {
+  /* Anchor */
   position: absolute;
   inset-inline-end: 0;
-  inset-block-end: calc(100% + 0.7rem);
-  inline-size: 4.25rem;
-  min-block-size: 12.5rem;
+  inset-block-end: calc(100% + 0.625rem);
+  z-index: calc(var(--z-mini-player) + 8);
+
+  /* Size */
+  inline-size: 3.5rem;
+  block-size: 12.5rem;
+
+  /* Layout: mute on top, slider expanding below */
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   justify-items: center;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem 0.5rem;
-  border-radius: var(--radius-lg);
-  border: 0.0625rem solid color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 62%, var(--glass-border-bottom));
-  background:
-    linear-gradient(
-      180deg,
-      rgb(var(--glass-fill-rgb) / 0.72),
-      rgb(var(--glass-fill-rgb) / 0.54)
-    ),
-    radial-gradient(110% 84% at 50% 0%, rgb(var(--dynamic-rgb) / 0.18), transparent 58%);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.75rem;
+
+  /* Opacity bump over Tier 3 default — the popover is small, sits over
+     mini-player chrome, and contains a fine slider track that needs
+     contrast. */
+  --glass-fill-alpha-top: 0.82;
+  --glass-fill-alpha-bottom: 0.74;
+  border-color: color-mix(in srgb, var(--glass-border-bottom) 60%, rgb(var(--dynamic-border-rgb)) 40%);
+
+  /* Open / close motion — base tier (mount/unmount of floating UI) */
   opacity: 0;
-  transform: translateY(0.35rem);
+  transform: translateY(0.35rem) scale(0.985);
   pointer-events: none;
   transform-origin: bottom right;
   transition:
-    opacity var(--motion-fast) var(--easing-standard),
-    transform var(--motion-fast) var(--easing-standard);
-  z-index: calc(var(--z-mini-player) + 8);
-}
-
-.volume-popover:not(.volume-popover--open) .volume-popover__panel {
-  opacity: 0;
-  transform: translateY(0.35rem);
-  pointer-events: none;
+    opacity var(--motion-base) var(--easing-standard),
+    transform var(--motion-base) var(--easing-standard);
 }
 
 .volume-popover--open .volume-popover__panel {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
   pointer-events: auto;
 }
 
+/* Position children above ::before / ::after inherited from Tier 3 Glass */
+.volume-popover__panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Mute toggle — round, sits in top grid row */
 .volume-popover__mute-toggle.button--icon-only {
-  inline-size: 2.625rem;
-  min-inline-size: 2.625rem;
-  block-size: 2.625rem;
-  min-block-size: 2.625rem;
+  inline-size: 2.25rem;
+  min-inline-size: 2.25rem;
+  block-size: 2.25rem;
+  min-block-size: 2.25rem;
+  border-radius: 999rem;
+  border-color: rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.04);
+}
+
+.volume-popover__mute-toggle.button--icon-only:hover:not(:disabled) {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 56%, rgb(255 255 255 / 0.18));
+  background: rgb(var(--dynamic-interactive-hover-rgb) / 0.32);
+}
+
+/* Vertical slider — physical box, value increases upward */
+.volume-popover__slider {
+  -webkit-appearance: none;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+
+  /* Physical sizing — predictable across writing modes */
+  width: 1.375rem;
+  height: 8.5rem;
+
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  align-self: stretch;
+  justify-self: center;
+}
+
+.volume-popover__slider:focus-visible {
+  outline: 0.125rem solid color-mix(in srgb, rgb(var(--dynamic-soft-rgb)) 70%, white 30%);
+  outline-offset: 0.25rem;
   border-radius: 999rem;
 }
 
-.volume-popover__slider {
-  -webkit-appearance: slider-vertical;
-  appearance: slider-vertical;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  inline-size: 2.75rem;
-  block-size: 8.25rem;
-  cursor: pointer;
-  margin: 0;
+/* Custom track — filled bottom-up to --volume-progress */
+.volume-popover__slider::-webkit-slider-runnable-track {
+  width: 0.4375rem;
+  height: 100%;
   border-radius: 999rem;
   background: linear-gradient(
     0deg,
-    rgb(var(--dynamic-soft-rgb)) var(--volume-progress),
-    rgb(255 255 255 / 0.14) var(--volume-progress)
+    rgb(var(--dynamic-soft-rgb)) 0%,
+    rgb(var(--dynamic-soft-rgb)) var(--volume-progress, 70%),
+    rgb(255 255 255 / 0.14) var(--volume-progress, 70%),
+    rgb(255 255 255 / 0.14) 100%
   );
+  box-shadow: inset 0 0 0 0.0625rem rgb(255 255 255 / 0.06);
 }
 
-.volume-popover__slider::-webkit-slider-runnable-track {
-  inline-size: 0.5rem;
-  block-size: 100%;
-  border-radius: 999rem;
-  background: transparent;
-}
-
+/* Custom thumb — palette accent disc with soft halo */
 .volume-popover__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
   appearance: none;
-  inline-size: 1rem;
-  block-size: 1rem;
+  width: 1rem;
+  height: 1rem;
   border-radius: 999rem;
-  border: 0.15625rem solid color-mix(in srgb, var(--surface) 84%, black 16%);
   background: rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb)));
-  box-shadow: 0 0.35rem 0.9rem rgb(0 0 0 / 0.32);
+  border: 0.125rem solid color-mix(in srgb, var(--surface) 86%, black 14%);
+  box-shadow:
+    0 0.25rem 0.6rem rgb(0 0 0 / 0.42),
+    0 0 0.75rem rgb(var(--dynamic-glow-rgb) / 0.25);
+  /* Center thumb on track (track 7px ≈ 0.4375rem, thumb 16px ≈ 1rem)
+     offset = (track_width − thumb_width) / 2 in physical px */
+  margin-left: -0.28125rem;
 }
 
 .volume-popover__slider::-moz-range-track {
-  inline-size: 0.5rem;
-  block-size: 100%;
+  width: 0.4375rem;
+  height: 100%;
   border-radius: 999rem;
-  background: transparent;
+  background: linear-gradient(
+    0deg,
+    rgb(var(--dynamic-soft-rgb)) 0%,
+    rgb(var(--dynamic-soft-rgb)) var(--volume-progress, 70%),
+    rgb(255 255 255 / 0.14) var(--volume-progress, 70%),
+    rgb(255 255 255 / 0.14) 100%
+  );
+  box-shadow: inset 0 0 0 0.0625rem rgb(255 255 255 / 0.06);
 }
 
 .volume-popover__slider::-moz-range-thumb {
-  inline-size: 1rem;
-  block-size: 1rem;
+  width: 1rem;
+  height: 1rem;
   border-radius: 999rem;
-  border: 0.15625rem solid color-mix(in srgb, var(--surface) 84%, black 16%);
   background: rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb)));
-  box-shadow: 0 0.35rem 0.9rem rgb(0 0 0 / 0.32);
+  border: 0.125rem solid color-mix(in srgb, var(--surface) 86%, black 14%);
+  box-shadow:
+    0 0.25rem 0.6rem rgb(0 0 0 / 0.42),
+    0 0 0.75rem rgb(var(--dynamic-glow-rgb) / 0.25);
 }
 
 @media (max-width: 48rem) {
@@ -1005,8 +1174,11 @@
   }
 }
 
-/* Overlay/drawer stacking repair after glass-material overrides. */
+/* ============================================================
+   Overlay/drawer stacking — repair after material overrides
+============================================================ */
 .overlay {
+  --drawer-panel-gap: 0.75rem;
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -1033,25 +1205,29 @@
 }
 
 .overlay .drawer-panel {
-  inset-block: 0;
-  inline-size: min(27.5rem, calc(100% - 1rem));
-  max-block-size: 100dvh;
+  inset-block: var(--drawer-panel-gap);
+  inline-size: min(27.5rem, calc(100% - var(--drawer-panel-gap) - var(--drawer-panel-gap)));
+  max-block-size: calc(100dvh - var(--drawer-panel-gap) - var(--drawer-panel-gap));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
 
 .overlay .drawer-panel--right {
-  inset-inline-end: 0;
+  inset-inline-end: var(--drawer-panel-gap);
   inset-inline-start: auto;
 }
 
 .overlay .drawer-panel--left {
-  inset-inline-start: 0;
+  inset-inline-start: var(--drawer-panel-gap);
   inset-inline-end: auto;
 }
 
 .overlay :is(.modal-panel, .drawer-panel, .cover-viewer-panel)::before,
 .overlay :is(.modal-panel, .drawer-panel, .cover-viewer-panel)::after {
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  border-radius: inherit;
   z-index: 0;
   pointer-events: none;
 }
@@ -1077,7 +1253,21 @@
 }
 
 @media (max-width: 61.25rem) {
-  .overlay .drawer-panel {
-    inline-size: calc(100% - 0.625rem);
+  .overlay {
+    --drawer-panel-gap: 0.375rem;
   }
+
+  .overlay .drawer-panel {
+    inline-size: calc(100% - var(--drawer-panel-gap) - var(--drawer-panel-gap));
+  }
+}
+
+/* Track-page facts/comments/related already get Solid above. Keep them flat. */
+.track-page :where(
+  .track-metadata__fact,
+  .comment-item,
+  .related-track-card
+) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }

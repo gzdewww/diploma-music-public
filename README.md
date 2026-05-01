@@ -39,11 +39,16 @@ Mock-ветки в UI и session API активируются только пр�
 
 ## Запуск через Docker Compose
 
-В корне проекта доступен `docker-compose.yml` с тремя сервисами:
+В корне проекта доступен `docker-compose.yml` с локальным стендом:
 
-- `db` — PostgreSQL с отдельным volume для данных и healthcheck.
-- `backend` — Spring Boot сервис (build из `backend/`) с подключением к БД по service-name `db`.
+- `db` — PostgreSQL с `tmpfs`-хранилищем и healthcheck.
+- `kafka` — локальный брокер для уведомлений.
+- `minio` — S3-compatible хранилище для загруженных файлов, тоже на `tmpfs`.
+- `minio-init` — одноразовый контейнер, создающий bucket перед стартом backend.
+- `backend` — Spring Boot сервис (build из `backend/`) с подключением к БД по service-name `db` и storage по service-name `minio`.
 - `frontend` — production-сборка Vite-приложения (build из `frontend/`) с публикацией на `http://localhost:5173`.
+
+Данные локального стенда не сохраняются в named volumes: пользовательские аккаунты, треки, покупки и файлы сбрасываются после удаления контейнеров.
 
 ### Основные команды
 
@@ -57,7 +62,8 @@ docker compose up --build -d
 # Остановка сервисов
 docker compose down
 
-# Остановка и удаление volume с БД
+# Полная очистка локального стенда; для текущего compose обычно достаточно docker compose down,
+# но команда безопасна и дополнительно удалит случайно созданные volumes
 docker compose down -v
 ```
 
@@ -72,9 +78,10 @@ Backend внутри контейнера слушает порт `8080`, а н�
 
 При `docker compose up --build` запуск и готовность происходят по цепочке:
 
-1. `db` стартует первым и должен перейти в `healthy` (проверка `pg_isready`).
-2. `backend` стартует только после `db: healthy`, выполняет инициализацию (включая миграции) и должен перейти в `healthy` по `GET http://localhost:8080/actuator/health` внутри контейнера.
-3. `frontend` стартует только после `backend: healthy` (`depends_on.condition: service_healthy`).
+1. `db`, `kafka` и `minio` стартуют первыми.
+2. `minio-init` создаёт bucket для файлов и завершается успешно.
+3. `backend` стартует только после `db: healthy`, `kafka: healthy` и успешного `minio-init`, выполняет инициализацию (включая миграции) и должен перейти в `healthy` по `GET http://localhost:8080/actuator/health` внутри контейнера.
+4. `frontend` стартует только после `backend: healthy` (`depends_on.condition: service_healthy`).
 
 Таким образом, frontend не поднимается, пока backend не начнёт успешно отвечать на health endpoint.
 

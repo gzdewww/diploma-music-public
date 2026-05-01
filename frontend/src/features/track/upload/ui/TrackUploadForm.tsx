@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -10,8 +10,12 @@ import { Button } from '@/shared/ui/button/Button';
 import { Input } from '@/shared/ui/input/Input';
 import { Select } from '@/shared/ui/select/Select';
 
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const MAX_MP3_BYTES = 30 * 1024 * 1024;
+const MAX_WAV_BYTES = 80 * 1024 * 1024;
+const MAX_STEMS_BYTES = 200 * 1024 * 1024;
+const MAX_COVER_BYTES = 10 * 1024 * 1024;
 const AUDIO_EXTENSIONS = new Set(['mp3', 'wav']);
+const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
 const MUSIC_KEY_OPTIONS = [
   'C',
@@ -50,14 +54,48 @@ const MUSIC_KEY_OPTIONS = [
   'Bm',
 ] as const;
 
+const UPLOAD_TAG_OPTIONS = [
+  '808',
+  'aggressive',
+  'anthem',
+  'bouncy',
+  'chill',
+  'club',
+  'dark',
+  'freestyle',
+  'guitar',
+  'hard',
+  'melodic',
+  'night',
+  'piano',
+  'radio-ready',
+  'sad',
+  'smooth',
+] as const;
+
 const getFileExtension = (file: File) => {
   const parts = file.name.split('.');
   return parts[parts.length - 1]?.toLowerCase() ?? '';
 };
 
 const hasAllowedAudioExtension = (file: File) => AUDIO_EXTENSIONS.has(getFileExtension(file));
+const hasAllowedImageExtension = (file: File) => IMAGE_EXTENSIONS.has(getFileExtension(file));
 const isZipFile = (file: File) => getFileExtension(file) === 'zip';
-const isWithinSizeLimit = (file: File) => file.size <= MAX_UPLOAD_BYTES;
+const isWithinAudioSizeLimit = (file: File) => {
+  const extension = getFileExtension(file);
+
+  if (extension === 'mp3') {
+    return file.size <= MAX_MP3_BYTES;
+  }
+
+  if (extension === 'wav') {
+    return file.size <= MAX_WAV_BYTES;
+  }
+
+  return false;
+};
+const isWithinStemsSizeLimit = (file: File) => file.size <= MAX_STEMS_BYTES;
+const isWithinCoverSizeLimit = (file: File) => file.size <= MAX_COVER_BYTES;
 
 const uniqueSorted = (values: string[]) =>
   Array.from(new Set(values.map((value) => value.trim()).filter(Boolean))).sort((a, b) =>
@@ -100,8 +138,19 @@ const uploadTrackSchema = z.object({
         return false;
       }
 
-      return hasAllowedAudioExtension(file) && isWithinSizeLimit(file);
-    }, 'Только mp3/wav и не более 100 МБ'),
+      return hasAllowedAudioExtension(file) && isWithinAudioSizeLimit(file);
+    }, 'Только mp3 до 30 МБ или wav до 80 МБ'),
+  coverFile: z
+    .custom<FileList | undefined>((files) => files === undefined || files instanceof FileList)
+    .refine((files) => {
+      const file = files?.item(0);
+
+      if (!file) {
+        return true;
+      }
+
+      return hasAllowedImageExtension(file) && isWithinCoverSizeLimit(file);
+    }, 'JPG/PNG/WebP до 10 МБ'),
   stemsArchive: z
     .custom<FileList | undefined>((files) => files === undefined || files instanceof FileList)
     .refine((files) => {
@@ -111,8 +160,8 @@ const uploadTrackSchema = z.object({
         return true;
       }
 
-      return isZipFile(file) && isWithinSizeLimit(file);
-    }, 'ZIP до 100 МБ'),
+      return isZipFile(file) && isWithinStemsSizeLimit(file);
+    }, 'ZIP до 200 МБ'),
 });
 
 type UploadTrackValues = z.infer<typeof uploadTrackSchema>;
@@ -128,6 +177,9 @@ export const TrackUploadForm = () => {
     includeUnpublished: true,
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitLocked, setIsSubmitLocked] = useState(false);
+  const [submitStage, setSubmitStage] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
 
   const { register, formState, handleSubmit, setError } = useForm<UploadTrackValues>({
     resolver: zodResolver(uploadTrackSchema),
@@ -141,12 +193,11 @@ export const TrackUploadForm = () => {
   const catalogTracks = useMemo(() => catalogQuery.data?.items ?? [], [catalogQuery.data?.items]);
   const genreOptions = useMemo(() => {
     const apiGenres = genresQuery.data?.map((genre) => genre.name) ?? [];
-    const catalogGenres = catalogTracks.flatMap((track) => track.genres);
-    return uniqueSorted([...apiGenres, ...catalogGenres]);
-  }, [catalogTracks, genresQuery.data]);
+    return uniqueSorted(apiGenres);
+  }, [genresQuery.data]);
 
   const tagOptions = useMemo(() => {
-    return uniqueSorted(catalogTracks.flatMap((track) => track.tags));
+    return uniqueSorted([...UPLOAD_TAG_OPTIONS, ...catalogTracks.flatMap((track) => track.tags)]);
   }, [catalogTracks]);
 
   const genreOptionSet = useMemo(() => new Set(genreOptions), [genreOptions]);
@@ -154,26 +205,43 @@ export const TrackUploadForm = () => {
   const isReferenceLoading = genresQuery.isLoading || catalogQuery.isLoading;
   const hasRequiredReferences = genreOptions.length > 0 && tagOptions.length > 0;
 
+  const releaseSubmitLock = () => {
+    submitLockRef.current = false;
+    setIsSubmitLocked(false);
+    setSubmitStage(null);
+  };
+
   const onSubmit = async (values: UploadTrackValues) => {
+    if (submitLockRef.current) {
+      return;
+    }
+
+    submitLockRef.current = true;
+    setIsSubmitLocked(true);
+    setSubmitStage('Загрузка файлов...');
     setSubmitError(null);
 
     const previewFile = values.previewFile.item(0);
 
     if (!previewFile) {
+      releaseSubmitLock();
       return;
     }
 
     const stems = values.stemsArchive?.item(0) ?? undefined;
+    const coverFile = values.coverFile?.item(0) ?? undefined;
     const genres = values.genres.filter((genre) => genreOptionSet.has(genre));
     const tags = values.tags.filter((tag) => tagOptionSet.has(tag));
 
     if (genres.length === 0) {
       setError('genres', { message: 'Выберите жанры из существующего списка.' });
+      releaseSubmitLock();
       return;
     }
 
     if (tags.length === 0) {
       setError('tags', { message: 'Выберите теги из существующего списка.' });
+      releaseSubmitLock();
       return;
     }
 
@@ -189,6 +257,7 @@ export const TrackUploadForm = () => {
         exclusivePrice: Number(values.exclusivePrice),
         publishNow: values.publishMode === 'publish',
         previewFile,
+        coverFile,
         stemsArchive: stems,
       }).unwrap();
 
@@ -201,6 +270,7 @@ export const TrackUploadForm = () => {
       });
     } catch (error) {
       setSubmitError(getErrorMessage(error, 'Не удалось сохранить трек. Проверьте данные и попробуйте снова.'));
+      releaseSubmitLock();
     }
   };
 
@@ -250,7 +320,10 @@ export const TrackUploadForm = () => {
         {formState.errors.genres?.message ? (
           <span className='field__error'>{formState.errors.genres.message}</span>
         ) : null}
-        {!formState.errors.genres && genreOptions.length === 0 ? (
+        {!formState.errors.genres && isReferenceLoading && genreOptions.length === 0 ? (
+          <span className='field__hint'>Загружаем справочник жанров...</span>
+        ) : null}
+        {!formState.errors.genres && !isReferenceLoading && genreOptions.length === 0 ? (
           <span className='field__hint'>Справочник жанров пуст: загрузка недоступна до появления жанров.</span>
         ) : null}
       </fieldset>
@@ -315,17 +388,26 @@ export const TrackUploadForm = () => {
         label='Preview mp3/wav'
         type='file'
         accept='.mp3,.wav'
-        hint='Файл обязателен: mp3/wav до 100 МБ.'
+        hint='Файл обязателен: mp3 до 30 МБ или wav до 80 МБ.'
         error={formState.errors.previewFile?.message}
         required
         {...register('previewFile')}
       />
 
       <Input
+        label='Обложка jpg/png/webp'
+        type='file'
+        accept='.jpg,.jpeg,.png,.webp'
+        hint='Опционально: квадратная обложка до 10 МБ.'
+        error={formState.errors.coverFile?.message}
+        {...register('coverFile')}
+      />
+
+      <Input
         label='Stems zip (опционально)'
         type='file'
         accept='.zip'
-        hint='Опционально: zip до 100 МБ.'
+        hint='Опционально: zip до 200 МБ.'
         error={formState.errors.stemsArchive?.message}
         {...register('stemsArchive')}
       />
@@ -338,8 +420,8 @@ export const TrackUploadForm = () => {
         </p>
       ) : null}
 
-      <Button type='submit' disabled={createTrackState.isLoading || isReferenceLoading || !hasRequiredReferences}>
-        {createTrackState.isLoading ? 'Сохранение...' : isReferenceLoading ? 'Загружаем справочники...' : 'Сохранить трек'}
+      <Button type='submit' disabled={isSubmitLocked || createTrackState.isLoading || isReferenceLoading || !hasRequiredReferences}>
+        {isSubmitLocked || createTrackState.isLoading ? submitStage ?? 'Сохранение...' : isReferenceLoading ? 'Загружаем справочники...' : 'Сохранить трек'}
       </Button>
     </form>
   );

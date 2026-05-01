@@ -5,7 +5,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 import org.diplom.backend.auth.SessionPrincipal;
@@ -16,6 +18,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TracksService {
+
+    private static final Set<String> MUSIC_KEYS = Set.of(
+        "C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B",
+        "Cm", "C#m", "Dbm", "Dm", "D#m", "Ebm", "Em", "Fm", "F#m", "Gbm", "Gm", "G#m", "Abm", "Am", "A#m", "Bbm", "Bm"
+    );
 
     private final TrackRepository trackRepository;
     private final JdbcTemplate jdbcTemplate;
@@ -88,6 +95,8 @@ public class TracksService {
     public TrackDtos.TrackSummary create(TrackDtos.TrackCreateRequest req, SessionPrincipal principal) {
         validateCreateRequest(req);
 
+        List<String> genres = resolveKnownGenres(normalizeValues(req.genres()));
+        List<String> tags = normalizeValues(req.tags());
         String previewSha256 = req.previewSha256().trim();
         if (trackRepository.existsByPreviewSha256(previewSha256)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Такой аудиофайл уже загружен на платформу.");
@@ -98,14 +107,18 @@ public class TracksService {
         entity.setTitle(req.title().trim());
         entity.setProducerDisplayName(principal.getDisplayName());
         entity.setProducerId(principal.getId().toString());
-        entity.setGenres(String.join(",", normalizeValues(req.genres())));
+        entity.setGenres(String.join(",", genres));
         entity.setBpm(req.bpm());
         entity.setKey(req.key().trim());
-        entity.setTags(String.join(",", normalizeValues(req.tags())));
+        entity.setTags(String.join(",", tags));
         entity.setPreviewObjectId(req.previewObjectId().trim());
         entity.setPreviewSha256(previewSha256);
         entity.setStemsObjectId(StringUtils.trimToNull(req.stemsObjectId()));
+        entity.setCoverObjectId(StringUtils.trimToNull(req.coverObjectId()));
         entity.setPreviewUrl("/api/files/" + entity.getPreviewObjectId());
+        if (StringUtils.isNotBlank(entity.getCoverObjectId())) {
+            entity.setCoverUrl("/api/files/" + entity.getCoverObjectId());
+        }
         entity.setBasicPrice(req.basicPrice());
         entity.setPremiumPrice(req.premiumPrice());
         entity.setExclusivePrice(req.exclusivePrice());
@@ -136,6 +149,7 @@ public class TracksService {
             entity.getTitle(),
             entity.getProducerDisplayName(),
             entity.getProducerId(),
+            entity.getCoverUrl(),
             split(entity.getGenres()),
             entity.getBpm(),
             entity.getKey(),
@@ -185,6 +199,10 @@ public class TracksService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Тональность обязательна.");
         }
 
+        if (!MUSIC_KEYS.contains(req.key().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите тональность из справочника.");
+        }
+
         if (normalizeValues(req.genres()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите хотя бы один жанр.");
         }
@@ -208,6 +226,41 @@ public class TracksService {
         if (req.exclusivePrice() == null || req.exclusivePrice().signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Цена Exclusive должна быть больше 0.");
         }
+    }
+
+    private List<String> resolveKnownGenres(List<String> requestedGenres) {
+        Map<String, String> knownGenresByKey = new HashMap<>();
+        jdbcTemplate.query(
+            "select name from genre",
+            rs -> {
+                String name = rs.getString("name");
+                knownGenresByKey.put(normalizeReferenceKey(name), name);
+            }
+        );
+
+        if (knownGenresByKey.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Справочник жанров пуст. Обновите справочник перед загрузкой трека.");
+        }
+
+        List<String> unknownGenres = requestedGenres.stream()
+            .filter(genre -> !knownGenresByKey.containsKey(normalizeReferenceKey(genre)))
+            .toList();
+
+        if (!unknownGenres.isEmpty()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Выберите жанры из справочника: " + String.join(", ", unknownGenres)
+            );
+        }
+
+        return requestedGenres.stream()
+            .map(genre -> knownGenresByKey.get(normalizeReferenceKey(genre)))
+            .distinct()
+            .toList();
+    }
+
+    private String normalizeReferenceKey(String value) {
+        return StringUtils.trimToEmpty(value).toLowerCase(Locale.ROOT);
     }
 
     private boolean containsIgnoreCase(String source, String query) {

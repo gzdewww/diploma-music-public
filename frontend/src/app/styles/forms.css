@@ -21,48 +21,173 @@
 }
 
 .input,
+.select {
+  inline-size: 100%;
+  min-block-size: var(--control-size);
+}
+
+.input,
 .select,
+.textarea {
+  inline-size: 100%;
+  min-block-size: var(--control-size);
+  border-radius: var(--radius-md);
+  border: 0.0625rem solid var(--solid-border);
+  background:
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.06), transparent 48%);
+  color: var(--color-text-primary);
+  box-shadow:
+    0 0.4rem 0.9rem -0.85rem rgb(0 0 0 / 0.42),
+    inset 0 0.0625rem 0 rgb(255 255 255 / 0.04);
+  outline: none;
+  transition:
+    border-color var(--motion-fast) var(--easing-standard),
+    box-shadow var(--motion-fast) var(--easing-standard),
+    background var(--motion-fast) var(--easing-standard),
+    color var(--motion-fast) var(--easing-standard);
+}
+
+.input,
+.select {
+  block-size: var(--control-size);
+  padding-block: 0;
+  padding-inline: 0.95rem;
+  outline: none;
+}
+
+.select {
+  appearance: none;
+  padding-inline-end: 2.75rem;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5 7.5 10 12.5 15 7.5' stroke='%23d9c49e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.06), transparent 48%);
+  background-position:
+    right 0.9rem center,
+    0 0,
+    0 0;
+  background-repeat: no-repeat;
+  background-size:
+    1.25rem 1.25rem,
+    auto,
+    auto;
+}
+
+.select option {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: color-mix(in srgb, var(--color-text-secondary) 82%, transparent);
+}
+
+.input[type='file'] {
+  padding-inline-start: 0.35rem;
+  cursor: pointer;
+}
+
+.input::file-selector-button {
+  min-block-size: calc(var(--control-size) - 0.7rem);
+  margin-inline-end: 0.75rem;
+  border: 0.0625rem solid color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 58%, var(--color-border-soft));
+  border-radius: 0.75rem;
+  padding-inline: 0.85rem;
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-rgb)) 36%, var(--color-surface-soft));
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--easing-standard),
+    background var(--motion-fast) var(--easing-standard);
+}
+
+.input[type='file']:hover:not(:disabled)::file-selector-button {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 72%, var(--color-border-soft));
+  background: color-mix(in srgb, rgb(var(--dynamic-interactive-hover-rgb)) 44%, var(--color-surface-soft));
+}
+
+.input:hover:not(:disabled),
+.select:hover:not(:disabled),
+.textarea:hover:not(:disabled) {
+  border-color: var(--solid-border-soft);
+  background:
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.1), transparent 50%);
+}
+
+.select:hover:not(:disabled) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5 7.5 10 12.5 15 7.5' stroke='%23f0d49a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.1), transparent 50%);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb))) 68%, var(--color-border-soft));
+  background:
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.16), transparent 52%);
+  box-shadow:
+    0 0 0 0.1875rem rgb(var(--dynamic-focus-rgb) / 0.32),
+    0 0.7rem 1.4rem -1.1rem rgb(var(--dynamic-glow-rgb) / 0.4);
+}
+
+.select:focus-visible {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5 7.5 10 12.5 15 7.5' stroke='%23f0d49a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.16), transparent 52%);
+}
+
+.select:hover:not(:disabled),
+.select:focus-visible {
+  background-position:
+    right 0.9rem center,
+    0 0,
+    0 0;
+  background-repeat: no-repeat;
+  background-size:
+    1.25rem 1.25rem,
+    auto,
+    auto;
+}
+
 /* Style-guide: keyboard focus indicators
    - Visible focus ring only for keyboard/navigation focus via :focus-visible.
    - Mouse/pointer focus should not render an extra ring. */
 .input:focus:not(:focus-visible),
 .select:focus:not(:focus-visible),
 .textarea:focus:not(:focus-visible) {
-  box-shadow: none;
+  box-shadow:
+    0 0.4rem 0.9rem -0.85rem rgb(0 0 0 / 0.42),
+    inset 0 0.0625rem 0 rgb(255 255 255 / 0.04);
 }
 
-.textarea {
-  inline-size: 100%;
-  min-block-size: var(--control-size);
-  border-radius: var(--radius-md);
-  border: 0.0625rem solid var(--color-border);
-  background: var(--color-surface-soft);
-  color: var(--color-text-primary);
-  padding-inline: var(--space-3);
-  outline: none;
-  transition:
-    border-color var(--motion-fast) var(--easing-standard),
-    box-shadow var(--motion-fast) var(--easing-standard),
-    background-color var(--motion-fast) var(--easing-standard);
+.field:has(.field__error) :is(.input, .select, .textarea) {
+  border-color: color-mix(in srgb, var(--color-danger) 68%, var(--color-border-soft));
 }
 
-.input:hover,
-.select:hover,
-.textarea:hover {
-  border-color: var(--color-border-soft);
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
 }
 
-.input:focus-visible,
-.select:focus-visible,
-.textarea:focus-visible {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 0.1875rem var(--focus-ring);
-  background: color-mix(in srgb, var(--color-surface-soft) 82%, rgb(var(--dynamic-soft-rgb)) 18%);
+.input:disabled:hover,
+.select:disabled:hover,
+.textarea:disabled:hover {
+  transform: none;
 }
 
 .textarea {
   min-block-size: 7.5rem;
   padding-block: 0.625rem;
+  padding-inline: 0.95rem;
   resize: vertical;
 }
 
@@ -135,6 +260,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   min-block-size: var(--control-size);
   border: 0.0625rem solid transparent;
   border-radius: var(--radius-md);
@@ -178,11 +305,16 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  min-inline-size: 0;
   inline-size: 100%;
   block-size: 100%;
 }
 
 .button__label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: var(--text-button);
   line-height: 1;
 }
@@ -304,7 +436,6 @@
   gap: 0.5rem;
   padding-inline: var(--space-3);
 }
-
 
 
 

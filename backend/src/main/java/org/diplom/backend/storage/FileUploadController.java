@@ -2,6 +2,7 @@ package org.diplom.backend.storage;
 
 import java.util.Arrays;
 import java.util.Map;
+import org.apache.commons.io.FilenameUtils;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -34,9 +35,14 @@ public class FileUploadController {
     @PostMapping("/upload")
     @AllowedRoles({AppRole.PRODUCER, AppRole.ADMIN})
     public ApiResponse<Map<String, Object>> upload(@RequestParam("file") MultipartFile multipartFile) throws Exception {
-        FileWrapperVo file = new FileWrapperVo(multipartFile);
+        FileWrapperVo file = FileWrapperVo.builder()
+            .fileName(multipartFile.getOriginalFilename())
+            .contentType(multipartFile.getContentType())
+            .size(multipartFile.getSize())
+            .extension(FilenameUtils.getExtension(multipartFile.getOriginalFilename()))
+            .build();
         ValidateUtil.validateUploadFile(file);
-        String objectId = storageService.upload(file);
+        String objectId = storageService.upload(file, multipartFile.getInputStream());
         return new ApiResponse<>(Map.of(
             "id", objectId,
             "fileName", file.getFileName(),

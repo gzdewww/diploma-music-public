@@ -1,4 +1,9 @@
-﻿import { IoArrowForward as FiArrowUpRight, IoCube as FiPackage, IoDocumentText as FiFileText } from 'react-icons/io5';
+import {
+  IoArrowForward as FiArrowUpRight,
+  IoCloudDownload as FiDownload,
+  IoCube as FiPackage,
+  IoDocumentText as FiFileText,
+} from 'react-icons/io5';
 import { PiPlayFill as FiPlay } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 import type { LicenseRecord } from '@/entities/order/model/order.types';
@@ -6,6 +11,7 @@ import { getTrackPath } from '@/shared/lib/marketplaceLinks';
 import {
   downloadLicenseRecordFile,
   downloadPurchasedPackageManifest,
+  downloadPurchasedTrackFile,
   resolvePurchasedAssets,
 } from '@/shared/lib/order/purchasedContent';
 import { Button } from '@/shared/ui/button/Button';
@@ -76,6 +82,15 @@ export const PurchasedContentAccess = ({
 
                   <Button
                     type='button'
+                    variant='secondary'
+                    startIcon={<FiDownload aria-hidden='true' />}
+                    onClick={() => void downloadPurchasedTrackFile(license)}
+                  >
+                    Скачать трек
+                  </Button>
+
+                  <Button
+                    type='button'
                     variant='ghost'
                     startIcon={<FiFileText aria-hidden='true' />}
                     onClick={() => void downloadLicenseRecordFile(license)}
@@ -113,6 +128,3 @@ export const PurchasedContentAccess = ({
     </section>
   );
 };
-
-
-

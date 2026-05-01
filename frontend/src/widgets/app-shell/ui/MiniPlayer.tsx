@@ -69,6 +69,28 @@ const isEditableTarget = (target: EventTarget | null) => {
   return tag === 'input' || tag === 'textarea' || tag === 'select';
 };
 
+const isSwipeControlTarget = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return Boolean(
+    target.closest(
+      [
+        'a',
+        'input',
+        'textarea',
+        'select',
+        '.mini-player__transport',
+        '.mini-player__modes',
+        '.mini-player__details',
+        '.mini-player__queue-panel',
+        '.volume-popover',
+      ].join(','),
+    ),
+  );
+};
+
 export const MiniPlayer = () => {
   const dispatch = useAppDispatch();
   const miniPlayerMode = useAppSelector(selectMiniPlayerMode);
@@ -93,6 +115,8 @@ export const MiniPlayer = () => {
   const hasInitializedModeRef = useRef(false);
   const previousTrackIdRef = useRef<string | null>(null);
   const playerStateRef = useRef(state);
+  const fullscreenSwipeRef = useRef<{ pointerId: number; x: number; y: number; startedAt: number } | null>(null);
+  const suppressSwipeClickRef = useRef(false);
   const controlsRef = useRef({
     togglePlayback,
     seekTo,
@@ -271,6 +295,62 @@ export const MiniPlayer = () => {
     dispatch(setMiniPlayerMode('collapsed'));
   };
 
+  const handleFullscreenSwipeStart = (event: React.PointerEvent<HTMLElement>) => {
+    if (!isFullscreen || isSwipeControlTarget(event.target)) {
+      fullscreenSwipeRef.current = null;
+      return;
+    }
+
+    fullscreenSwipeRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      startedAt: Date.now(),
+    };
+  };
+
+  const handleFullscreenSwipeEnd = (event: React.PointerEvent<HTMLElement>) => {
+    const start = fullscreenSwipeRef.current;
+    fullscreenSwipeRef.current = null;
+
+    if (!isFullscreen || !start || start.pointerId !== event.pointerId) {
+      return;
+    }
+
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    const elapsed = Date.now() - start.startedAt;
+    const isHorizontalSwipe = Math.abs(deltaX) >= 64 && Math.abs(deltaX) > Math.abs(deltaY) * 1.35 && elapsed <= 900;
+
+    if (!isHorizontalSwipe) {
+      return;
+    }
+
+    suppressSwipeClickRef.current = true;
+    event.preventDefault();
+
+    if (deltaX < 0) {
+      void playNext();
+      return;
+    }
+
+    void playPrevious();
+  };
+
+  const handleFullscreenSwipeCancel = () => {
+    fullscreenSwipeRef.current = null;
+  };
+
+  const handleFullscreenSwipeClickCapture = (event: React.MouseEvent<HTMLElement>) => {
+    if (!suppressSwipeClickRef.current) {
+      return;
+    }
+
+    suppressSwipeClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   if (isHidden) {
     return (
       <footer className='mini-player-dock' style={playerPaletteStyle}>
@@ -325,6 +405,10 @@ export const MiniPlayer = () => {
       <footer
         className={cn('mini-player', isCollapsed && 'mini-player--collapsed', isFullscreen && 'mini-player--fullscreen')}
         style={playerPaletteStyle}
+        onPointerDown={handleFullscreenSwipeStart}
+        onPointerUp={handleFullscreenSwipeEnd}
+        onPointerCancel={handleFullscreenSwipeCancel}
+        onClickCapture={handleFullscreenSwipeClickCapture}
       >
         <div className='player-container mini-player__inner'>
           <div className='mini-player__layout'>

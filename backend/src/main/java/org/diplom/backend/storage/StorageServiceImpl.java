@@ -8,8 +8,6 @@ import org.diplom.backend.util.HttpContentTypes;
 import org.diplom.backend.vo.FileWrapperVo;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.UUID;
@@ -23,8 +21,8 @@ public class StorageServiceImpl implements StorageService {
 
     //todo видимо проблема будет если название файла будет одинаковая. попробовать сначала грузить metainf в postgresql а потом название файла брать как айдишник
     @Override
-    public String upload(FileWrapperVo file) {
-        try(InputStream inputStream = new ByteArrayInputStream(file.getBytes())) {
+    public String upload(FileWrapperVo file, InputStream inputStream) {
+        try(inputStream) {
             String extension = FilenameUtils.getExtension(file.getFileName());
             String objectName = UUID.randomUUID() + (extension == null || extension.isBlank() ? "" : "." + extension.toLowerCase(Locale.ROOT));
             ObjectWriteResponse objectWriteResponse = minioClient.putObject(
@@ -32,12 +30,10 @@ public class StorageServiceImpl implements StorageService {
                             .bucket(storageProperties.getBucket())
                             .object(objectName)
                             .contentType(file.getContentType())
-                            .stream(inputStream, inputStream.available(), -1)
+                            .stream(inputStream, file.getSize(), -1)
                             .build());
 
             return objectWriteResponse.object();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

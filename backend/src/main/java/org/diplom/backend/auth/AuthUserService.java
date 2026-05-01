@@ -1,10 +1,12 @@
 package org.diplom.backend.auth;
 
 import org.diplom.backend.security.AppRole;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -14,10 +16,12 @@ public class AuthUserService {
 
     private final AuthUserRepository authUserRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JdbcTemplate jdbcTemplate;
 
-    public AuthUserService(AuthUserRepository authUserRepository, PasswordEncoder passwordEncoder) {
+    public AuthUserService(AuthUserRepository authUserRepository, PasswordEncoder passwordEncoder, JdbcTemplate jdbcTemplate) {
         this.authUserRepository = authUserRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     public AuthUser registerLocal(AuthDtos.LocalRegisterRequest request) {
@@ -79,7 +83,7 @@ public class AuthUserService {
             principal.getDisplayName(),
             principal.getRole(),
             principal.isVerified(),
-            0,
+            resolveTokenBalance(principal.getId()),
             null
         );
     }
@@ -90,5 +94,24 @@ public class AuthUserService {
 
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private double resolveTokenBalance(UUID userId) {
+        BigDecimal resolved = jdbcTemplate.queryForObject(
+            """
+            select coalesce(sum(
+                case when direction = 'CREDIT' then amount
+                     when direction = 'DEBIT' then -amount
+                     else 0
+                end
+            ), 0)
+            from ledger_transactions
+            where user_id = ? and status = 'COMPLETED'
+            """,
+            BigDecimal.class,
+            userId.toString()
+        );
+
+        return resolved == null ? 0 : resolved.doubleValue();
     }
 }

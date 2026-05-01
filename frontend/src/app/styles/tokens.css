@@ -95,6 +95,22 @@
   --bottom-ui-gap: 1rem;
   --bottom-ui-clearance: calc(var(--mini-player-visible-height) + var(--bottom-ui-gap) + env(safe-area-inset-bottom, 0rem));
 
+  /* ------------------------------
+     Motion scale — three semantic tiers
+     ------------------------------
+     fast  (150ms): micro-state — hover, focus, active, tap.
+                    Color, border, background, transform shifts on a
+                    single element that's already mounted.
+     base  (240ms): floating UI mount/unmount — dropdowns, popovers,
+                    tooltips, modals, drawers, banners, inline reveals.
+                    The default for "something appears or disappears."
+     slow  (360ms): large surface reveal — collapsible content blocks,
+                    queue panels, mini-player expansion. Use only when
+                    the moving area is visually heavy.
+
+     Always pair with --easing-standard. Use the palette-transition
+     scale separately for track-color hand-off.
+  */
   --motion-fast: 150ms;
   --motion-base: 240ms;
   --motion-slow: 360ms;
@@ -151,6 +167,39 @@
   --color-player-rail: #2b2d34;
   --color-player-fill: var(--primary-accent);
   --color-player-thumb: var(--soft-accent);
+
+  /* ------------------------------
+     Material system semantics
+     Five tiers, see materials.css for application rules.
+       0  Ambient    page background, palette stage (no blur)
+       1  Solid      flat content, dense data, forms (no blur)
+       2  Chrome     persistent shell (light blur)
+       3  Glass      floating / contextual (strong blur)
+       4  Spotlight  palette-driven hero / now-playing (no blur)
+  ------------------------------ */
+
+  /* Tier 1 — Solid */
+  --solid-fill-top: rgb(22 23 26 / 0.86);
+  --solid-fill-bottom: rgb(13 14 16 / 0.78);
+  --solid-border: color-mix(in srgb, var(--color-border) 70%, rgb(var(--dynamic-border-rgb)) 30%);
+  --solid-border-soft: color-mix(in srgb, var(--color-border-soft) 64%, rgb(var(--dynamic-border-rgb)) 36%);
+  --solid-tint-rgb: var(--dynamic-rgb);
+  --solid-shadow: 0 0.7rem 1.4rem -1.1rem rgb(0 0 0 / 0.5);
+  --solid-hover-tint: rgb(var(--dynamic-interactive-hover-rgb) / 0.22);
+  --solid-active-tint: rgb(var(--dynamic-interactive-active-rgb) / 0.32);
+
+  /* Tier 4 — Spotlight */
+  --spotlight-bg-top: color-mix(in srgb, rgb(18 19 22 / 0.78) 70%, rgb(var(--dynamic-rgb) / 0.22) 30%);
+  --spotlight-bg-bottom: color-mix(in srgb, rgb(11 12 14 / 0.78) 76%, rgb(var(--dynamic-glow-rgb) / 0.18) 24%);
+  --spotlight-border: color-mix(in srgb, var(--color-border) 50%, rgb(var(--dynamic-border-rgb)) 50%);
+  --spotlight-glow: 0 1.4rem 2.6rem -1.4rem rgb(var(--dynamic-glow-rgb) / 0.36);
+
+  /* Tier transition (palette handoff on track change) */
+  --material-palette-transition:
+    background var(--palette-transition-base) var(--palette-transition-easing),
+    border-color var(--palette-transition-base) var(--palette-transition-easing),
+    box-shadow var(--palette-transition-base) var(--palette-transition-easing),
+    color var(--palette-transition-fast) var(--palette-transition-easing);
 }
 
 

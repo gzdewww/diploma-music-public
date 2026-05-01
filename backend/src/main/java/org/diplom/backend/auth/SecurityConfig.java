@@ -1,8 +1,10 @@
 package org.diplom.backend.auth;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -43,6 +45,7 @@ public class SecurityConfig {
                     "/api/auth/login/**",
                     "/api/auth/register",
                     "/api/auth/local-login",
+                    "/api/auth/session",
                     "/api/auth/callback",
                     "/error",
                     "/v3/api-docs/**",
@@ -53,6 +56,11 @@ public class SecurityConfig {
                 ).permitAll()
                 .anyRequest().authenticated()
             )
+            .exceptionHandling(exceptionHandling -> exceptionHandling.authenticationEntryPoint((request, response, authException) -> {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.getWriter().write("{\"code\":\"AUTH_ERROR\",\"message\":\"Authentication is required\"}");
+            }))
             .oauth2Login(oauth -> oauth.successHandler(oAuthLoginSuccessHandler))
             .addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);
 

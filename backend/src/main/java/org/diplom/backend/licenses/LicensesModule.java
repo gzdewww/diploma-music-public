@@ -297,7 +297,7 @@ class LicensesController {
     LicensesController(LicensesService service) { this.service = service; }
 
     @GetMapping
-    @AllowedRoles({AppRole.BUYER, AppRole.ADMIN, AppRole.MODERATOR})
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
     ApiResponse<List<LicenseResponse>> list(
         @CurrentSessionPrincipal SessionPrincipal principal,
         @io.swagger.v3.oas.annotations.Parameter(description = "Canonical buyer selector. Use targetBuyerId.")
@@ -314,14 +314,14 @@ class LicensesController {
 
     @PostMapping("/access-link")
     @Deprecated(forRemoval = false)
-    @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
     ApiResponse<LicenseAccessResponse> createAccessLink(@RequestBody LicenseAccessRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         String baseUrl = httpRequest.getScheme() + "://" + httpRequest.getServerName() + (httpRequest.getServerPort() > 0 ? ":" + httpRequest.getServerPort() : "");
         return new ApiResponse<>(service.createDownloadLinks(request, baseUrl));
     }
 
     @PostMapping("/access-links")
-    @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
     ApiResponse<LicenseAccessResponse> createAccessLinks(@RequestBody LicenseAccessRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         String baseUrl = httpRequest.getScheme() + "://" + httpRequest.getServerName() + (httpRequest.getServerPort() > 0 ? ":" + httpRequest.getServerPort() : "");
         return new ApiResponse<>(service.createDownloadLinks(request, baseUrl));

@@ -24,7 +24,7 @@ public class OrdersController {
     }
 
     @PostMapping("/checkout")
-    @AllowedRoles({AppRole.BUYER, AppRole.ADMIN})
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
     public ApiResponse<OrderDto> checkout(@RequestBody CheckoutRequest request) {
         return new ApiResponse<>(service.checkout(request));
     }

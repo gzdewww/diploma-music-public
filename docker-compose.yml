@@ -7,8 +7,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-diploma_music}
       POSTGRES_USER: ${POSTGRES_USER:-diploma}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-diploma}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+    tmpfs:
+      - /var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-diploma} -d ${POSTGRES_DB:-diploma_music}"]
       interval: 10s
@@ -45,6 +45,40 @@ services:
     networks:
       - diploma-network
 
+  minio:
+    image: minio/minio:latest
+    container_name: diploma-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY:-miniouser}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY:-kU8GhgWqoQq7QA==}
+    tmpfs:
+      - /data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    networks:
+      - diploma-network
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: diploma-minio-init
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-miniouser}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-kU8GhgWqoQq7QA==}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-file-bucket}
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $$STORAGE_ACCESS_KEY $$STORAGE_SECRET_KEY; do sleep 1; done;
+      mc mb --ignore-existing local/$$STORAGE_BUCKET
+      "
+    networks:
+      - diploma-network
+
   backend:
     build:
       context: ./backend
@@ -55,6 +89,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/actuator/health"]
       interval: 10s
@@ -102,9 +138,6 @@ services:
       BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://backend:8080/}
     networks:
       - diploma-network
-
-volumes:
-  postgres_data:
 
 networks:
   diploma-network:

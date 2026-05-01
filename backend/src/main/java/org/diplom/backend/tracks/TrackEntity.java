@@ -25,8 +25,12 @@ public class TrackEntity {
     private String tags;
     @Column(name = "preview_url")
     private String previewUrl;
+    @Column(name = "cover_url")
+    private String coverUrl;
     @Column(name = "preview_object_id")
     private String previewObjectId;
+    @Column(name = "cover_object_id")
+    private String coverObjectId;
     @Column(name = "preview_sha256")
     private String previewSha256;
     @Column(name = "stems_object_id")
@@ -60,8 +64,12 @@ public class TrackEntity {
     public void setTags(String tags) { this.tags = tags; }
     public String getPreviewUrl() { return previewUrl; }
     public void setPreviewUrl(String previewUrl) { this.previewUrl = previewUrl; }
+    public String getCoverUrl() { return coverUrl; }
+    public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
     public String getPreviewObjectId() { return previewObjectId; }
     public void setPreviewObjectId(String previewObjectId) { this.previewObjectId = previewObjectId; }
+    public String getCoverObjectId() { return coverObjectId; }
+    public void setCoverObjectId(String coverObjectId) { this.coverObjectId = coverObjectId; }
     public String getPreviewSha256() { return previewSha256; }
     public void setPreviewSha256(String previewSha256) { this.previewSha256 = previewSha256; }
     public String getStemsObjectId() { return stemsObjectId; }

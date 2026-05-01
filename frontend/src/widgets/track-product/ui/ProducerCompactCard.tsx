@@ -87,7 +87,7 @@ export const ProducerCompactCard = ({
           to={getProducerProfilePath(profile.displayName)}
         >
           <span className='button__content'>
-            <span className='button__label'>Открыть профиль автора</span>
+            <span className='button__label'>Профиль автора</span>
             <span className='button__icon'>
               <FiArrowUpRight aria-hidden='true' />
             </span>

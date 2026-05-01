@@ -64,15 +64,33 @@ const TrackCover = ({ track, className }: { track: TrackSummary; className: stri
   );
 };
 
-const TrackCoverFacts = ({ track, compact = false }: { track: TrackSummary; compact?: boolean }) => (
-  <span className={cn('track-cover-facts', compact && 'track-cover-facts--compact')} aria-label='Метаданные трека'>
-    <span>{track.genres[0] ?? 'Жанр'}</span>
-    <span>{track.bpm} BPM</span>
-    <span>{track.key}</span>
-    <span>{dateFormatter.format(new Date(track.createdAt))}</span>
-    {track.album ? <span>{track.album}</span> : null}
-  </span>
-);
+const TrackCoverFacts = ({
+  track,
+  compact = false,
+  showcase = false,
+}: {
+  track: TrackSummary;
+  compact?: boolean;
+  showcase?: boolean;
+}) => {
+  if (showcase) {
+    return (
+      <span className='track-cover-facts track-cover-facts--showcase' aria-label='Метаданные трека'>
+        <span>{track.bpm} BPM</span>
+        <span>{track.key}</span>
+      </span>
+    );
+  }
+  return (
+    <span className={cn('track-cover-facts', compact && 'track-cover-facts--compact')} aria-label='Метаданные трека'>
+      <span>{track.genres[0] ?? 'Жанр'}</span>
+      <span>{track.bpm} BPM</span>
+      <span>{track.key}</span>
+      <span>{dateFormatter.format(new Date(track.createdAt))}</span>
+      {track.album ? <span>{track.album}</span> : null}
+    </span>
+  );
+};
 
 const TrackViewsPill = ({ count }: { count: number }) => (
   <span className='track-meta-pill track-meta-pill--social' aria-label={`Просмотры: ${count}`}>
@@ -256,38 +274,56 @@ const TrackCardItem = memo(({
 
   return (
     <Card className='track-showcase'>
-      <Link className='track-showcase__media' to={getTrackPath(track.id)}>
-        <TrackCover track={track} className='track-cover track-cover--showcase' />
-        <span className='track-showcase__shade' aria-hidden='true' />
-        <TrackCoverFacts track={track} />
-      </Link>
+      <div className='track-cover-shell track-cover-shell--showcase'>
+        <Link className='track-showcase__media' to={getTrackPath(track.id)} aria-label={`Открыть ${track.title}`}>
+          <TrackCover track={track} className='track-cover track-cover--showcase' />
+          <span className='track-showcase__shade' aria-hidden='true' />
+          <TrackCoverFacts track={track} showcase />
+        </Link>
 
-      <div className='track-showcase__content'>
-        <div className='row row--between'>
-          <Link className='track-card__title-link' to={getTrackPath(track.id)}>
-            {track.title}
-          </Link>
-          <span className='track-showcase__price'>от {formatPrice(track.prices.basic)}</span>
-        </div>
-
-        <div className='row row--between'>
-          <Link className='track-card__producer-link page__subtitle' to={getProducerPath(track.producerDisplayName)}>
-            {track.producerDisplayName}
-          </Link>
-          <TrackStateBadge track={track} />
-        </div>
-
-        <div className='track-card__meta'>
-          <TrackViewsPill count={viewCount} />
-        </div>
-
-        <TrackActions
+        <TrackCoverPlayOverlay
           track={track}
           queue={queue}
           currentTrackId={currentTrackId}
           isPlayerPlaying={isPlayerPlaying}
           onPlayTrack={onPlayTrack}
           onTogglePlayback={onTogglePlayback}
+        />
+
+        <div className='track-showcase__state'>
+          <TrackStateBadge track={track} />
+        </div>
+      </div>
+
+      <div className='track-showcase__content'>
+        <div className='track-showcase__head'>
+          <Link className='track-showcase__title track-card__title-link' to={getTrackPath(track.id)}>
+            {track.title}
+          </Link>
+          <span className='track-showcase__price'>от {formatPrice(track.prices.basic)}</span>
+        </div>
+
+        <div className='track-showcase__byline'>
+          <Link className='track-showcase__producer track-card__producer-link' to={getProducerPath(track.producerDisplayName)}>
+            {track.producerDisplayName}
+          </Link>
+          <span className='track-showcase__byline-sep' aria-hidden='true'>·</span>
+          <span className='track-showcase__views' aria-label={`Просмотры: ${viewCount}`}>
+            <FiEye aria-hidden='true' />
+            {viewCount}
+          </span>
+        </div>
+
+        <TrackActions
+          className='track-showcase__actions'
+          track={track}
+          queue={queue}
+          currentTrackId={currentTrackId}
+          isPlayerPlaying={isPlayerPlaying}
+          onPlayTrack={onPlayTrack}
+          onTogglePlayback={onTogglePlayback}
+          withCoverOverlay
+          detailsCompact
           onOpenQuickView={onOpenQuickView}
         />
       </div>

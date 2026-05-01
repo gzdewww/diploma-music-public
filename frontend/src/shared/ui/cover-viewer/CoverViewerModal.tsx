@@ -1,4 +1,5 @@
-﻿import { IoCloseSharp as FiX } from 'react-icons/io5';
+import { type CSSProperties, useId } from 'react';
+import { IoCloseSharp as FiX } from 'react-icons/io5';
 import { Overlay } from '@/shared/ui/overlay/Overlay';
 
 interface CoverViewerModalProps {
@@ -16,9 +17,16 @@ export const CoverViewerModal = ({
   title,
   subtitle,
 }: CoverViewerModalProps) => {
+  const titleId = useId();
+  const subtitleId = useId();
+
   if (!isOpen || !imageUrl) {
     return null;
   }
+
+  const panelStyle = {
+    '--cover-viewer-image': `url(${JSON.stringify(imageUrl)})`,
+  } as CSSProperties;
 
   return (
     <Overlay isOpen={isOpen} onClose={onClose} backdropLabel='Закрыть просмотр обложки'>
@@ -30,35 +38,43 @@ export const CoverViewerModal = ({
           className='cover-viewer-panel'
           role='dialog'
           aria-modal='true'
-          aria-label={`Обложка ${title}`}
+          aria-labelledby={titleId}
+          aria-describedby={subtitle ? subtitleId : undefined}
           tabIndex={-1}
+          style={panelStyle}
         >
-          <header className='cover-viewer-panel__header'>
-            <div className='cover-viewer-panel__meta'>
-              <strong>{title}</strong>
-              {subtitle ? <small>{subtitle}</small> : null}
+          <span className='cover-viewer-panel__ambient' aria-hidden='true' />
+
+          <button
+            type='button'
+            className='button button--ghost button--icon-only cover-viewer-panel__close'
+            aria-label='Закрыть просмотр'
+            onClick={onClose}
+          >
+            <span className='button__content'>
+              <span className='button__icon'>
+                <FiX aria-hidden='true' />
+              </span>
+            </span>
+          </button>
+
+          <figure className='cover-viewer-panel__figure'>
+            <div className='cover-viewer-panel__artwork'>
+              <img
+                src={imageUrl}
+                alt={`Обложка ${title}`}
+                className='cover-viewer-panel__image'
+                decoding='async'
+              />
             </div>
 
-            <button
-              type='button'
-              className='button button--ghost button--icon-only cover-viewer-panel__close'
-              aria-label='Закрыть просмотр'
-              onClick={onClose}
-            >
-              <span className='button__content'>
-                <span className='button__icon'>
-                  <FiX aria-hidden='true' />
-                </span>
-              </span>
-            </button>
-          </header>
-
-          <div className='cover-viewer-panel__body'>
-            <img src={imageUrl} alt={`Обложка ${title}`} className='cover-viewer-panel__image' />
-          </div>
+            <figcaption className='cover-viewer-panel__caption'>
+              <strong id={titleId}>{title}</strong>
+              {subtitle ? <small id={subtitleId}>{subtitle}</small> : null}
+            </figcaption>
+          </figure>
         </section>
       )}
     </Overlay>
   );
 };
-

@@ -12,8 +12,12 @@ public enum HttpContentTypes {
     WAV("wav", "audio/x-wav", FileTypeEnum.AUDIO),
     MP3("mp3", "audio/mpeg", FileTypeEnum.AUDIO),
     ZIP("zip", "application/zip", FileTypeEnum.OTHER),
+    JPG("jpg", "image/jpeg", FileTypeEnum.OTHER),
+    JPEG("jpeg", "image/jpeg", FileTypeEnum.OTHER),
+    PNG("png", "image/png", FileTypeEnum.OTHER),
+    WEBP("webp", "image/webp", FileTypeEnum.OTHER),
     ;
-    //todo add images and excel, docx
+    //todo add excel, docx
 
     private final String extension;
     private final String contentType;
