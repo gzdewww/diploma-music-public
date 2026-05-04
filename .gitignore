@@ -66,3 +66,5 @@ kafka-data/
 *.tar.gz
 *.7z
 *.rar
+
+audio-assets
