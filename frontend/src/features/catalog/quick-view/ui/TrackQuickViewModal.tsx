@@ -1,14 +1,19 @@
 ﻿import { useMemo, useState } from 'react';
-import { IoBagHandleSharp as FiShoppingBag, IoEye as FiEye, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
+import { IoBagHandleSharp as FiShoppingBag, IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
 import { IoBookmark as FaBookmark, IoBookmark as FaRegBookmark, IoHeart as FaHeart, IoHeart as FaRegHeart } from 'react-icons/io5';
 import { PiPauseFill as FaPauseCircle, PiPlayFill as FaPlayCircle } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
-import { selectIsTrackFavorited, selectIsTrackLiked, selectTrackViewCount } from '@/entities/engagement/model/engagement.selectors';
-import { toggleFavorite, toggleLike } from '@/entities/engagement/model/engagement.slice';
+import {
+  useGetMyFavoritesQuery,
+  useGetMyLikesQuery,
+  useSetTrackFavoriteMutation,
+  useSetTrackLikedMutation,
+} from '@/entities/engagement/api/engagement.api';
 import { usePlayerController } from '@/entities/player/lib/usePlayerController';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import { AddToCartButton } from '@/features/cart/add-track/ui/AddToCartButton';
 import { cn } from '@/shared/lib/cn';
@@ -44,9 +49,11 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
   const navigate = useNavigate();
   const { playTrack, state, togglePlayback } = usePlayerController({ enableLifecycle: false });
 
-  const liked = useAppSelector(selectIsTrackLiked(track?.id ?? ''));
-  const favorited = useAppSelector(selectIsTrackFavorited(track?.id ?? ''));
-  const viewCount = useAppSelector(selectTrackViewCount(track?.id ?? ''));
+  const sessionUser = useAppSelector(selectSessionUser);
+  const { data: likedTrackIds = [] } = useGetMyLikesQuery(undefined, { skip: !sessionUser });
+  const { data: favoriteTrackIds = [] } = useGetMyFavoritesQuery(undefined, { skip: !sessionUser });
+  const [setTrackLiked] = useSetTrackLikedMutation();
+  const [setTrackFavorite] = useSetTrackFavoriteMutation();
 
   const price = useMemo(() => {
     if (!track) {
@@ -61,6 +68,8 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
   }
 
   const isCurrentTrackPlaying = state.currentTrack?.id === track.id && state.status === 'playing';
+  const liked = likedTrackIds.includes(track.id);
+  const favorited = favoriteTrackIds.includes(track.id);
 
   const handlePlayToggle = () => {
     if (state.currentTrack?.id === track.id) {
@@ -117,13 +126,6 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
             <span className='badge'>от {track.prices.basic} ток.</span>
           </div>
 
-          <div className='track-card__meta'>
-            <span className='track-meta-pill track-meta-pill--social' aria-label={`Просмотры: ${viewCount}`}>
-              <FiEye aria-hidden='true' />
-              {viewCount}
-            </span>
-          </div>
-
           <div className='row quick-view__actions'>
             <Button
               type='button'
@@ -145,9 +147,10 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
               )}
               startIcon={liked ? <FaHeart aria-hidden='true' /> : <FaRegHeart aria-hidden='true' />}
               aria-label={liked ? 'Убрать лайк' : 'Поставить лайк'}
-              onClick={() => dispatch(toggleLike(track.id))}
+              disabled={!sessionUser}
+              onClick={() => void setTrackLiked({ trackId: track.id, liked: !liked })}
             >
-              {track.likes + (liked ? 1 : 0)}
+              {track.likes}
             </Button>
 
             <Button
@@ -161,7 +164,8 @@ export const TrackQuickViewModal = ({ track, onClose }: TrackQuickViewModalProps
               )}
               startIcon={favorited ? <FaBookmark aria-hidden='true' /> : <FaRegBookmark aria-hidden='true' />}
               aria-label={favorited ? 'Убрать из избранного' : 'Добавить в избранное'}
-              onClick={() => dispatch(toggleFavorite(track.id))}
+              disabled={!sessionUser}
+              onClick={() => void setTrackFavorite({ trackId: track.id, favorite: !favorited })}
             >
               {favorited ? 1 : 0}
             </Button>

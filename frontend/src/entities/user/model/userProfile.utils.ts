@@ -71,26 +71,6 @@ export const createDefaultUserProfile = (input: CreateProfileInput): UserProfile
   };
 };
 
-export const buildFallbackProfileId = (identity: string) => {
-  const normalized = normalizeProfileIdentity(identity)
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9а-яё-]/gi, '');
-
-  return `profile:${normalized || 'unknown'}`;
-};
-
-export const buildFallbackProfile = (
-  identity: string,
-  role: AppRole = 'BUYER',
-): UserProfile => {
-  return createDefaultUserProfile({
-    userId: buildFallbackProfileId(identity),
-    displayName: identity,
-    role,
-    aliases: [identity],
-  });
-};
-
 export const mergeUserProfilePatch = (
   current: UserProfile,
   patch: UserProfilePatch,

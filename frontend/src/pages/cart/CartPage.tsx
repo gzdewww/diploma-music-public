@@ -5,8 +5,8 @@ import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart, removeCartItem } from '@/entities/cart/model/cart.slice';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
 import { selectCartCount, selectCartItems, selectCartTotal } from '@/entities/cart/model/cart.selectors';
-import { selectPurchases } from '@/entities/order/model/order.selectors';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import { Button } from '@/shared/ui/button/Button';
 import { IconActionButton } from '@/shared/ui/button/IconActionButton';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
@@ -18,21 +18,15 @@ export const CartPage = () => {
   const total = useAppSelector(selectCartTotal);
   const count = useAppSelector(selectCartCount);
   const user = useAppSelector(selectSessionUser);
-  const purchases = useAppSelector(selectPurchases);
+  const catalogQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 250, includeUnpublished: true });
 
   const exclusiveSoldTrackIds = useMemo(() => {
-    const ids = new Set<string>();
-
-    purchases.forEach((purchase) => {
-      purchase.items.forEach((item) => {
-        if (item.license === 'EXCLUSIVE') {
-          ids.add(item.trackId);
-        }
-      });
-    });
-
-    return ids;
-  }, [purchases]);
+    return new Set(
+      (catalogQuery.data?.items ?? [])
+        .filter((track) => track.isExclusiveSold)
+        .map((track) => track.id),
+    );
+  }, [catalogQuery.data?.items]);
 
   const hasExclusiveConflict = useMemo(
     () => items.some((item) => exclusiveSoldTrackIds.has(item.trackId)),

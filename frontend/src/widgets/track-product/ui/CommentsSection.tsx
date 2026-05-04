@@ -2,15 +2,9 @@ import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { IoChatbubbleEllipses as FiMessageSquare, IoReturnUpBack as FiReply } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import {
-  createTrackComment,
-} from '@/entities/engagement/model/engagement.slice';
-import {
-  selectTrackCommentCount,
-  selectTrackCommentThreads,
-} from '@/entities/engagement/model/engagement.selectors';
-import { pushNotification } from '@/entities/notification/model/notification.slice';
+import { useAppSelector } from '@/app/providers/store/hooks';
+import { useCreateCommentMutation, useGetCommentsQuery } from '@/entities/engagement/api/comments.api';
+import type { TrackComment } from '@/entities/engagement/model/engagement.types';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { selectSessionUserProfile } from '@/entities/user/model/userProfile.selectors';
 import { normalizeProfileIdentity } from '@/entities/user/model/userProfile.utils';
@@ -19,6 +13,11 @@ import { getProducerProfilePath } from '@/shared/lib/marketplaceLinks';
 interface CommentsSectionProps {
   trackId: string;
   producerDisplayName: string;
+}
+
+interface TrackCommentThread {
+  comment: TrackComment;
+  replies: TrackComment[];
 }
 
 const roleLabelMap: Record<string, string> = {
@@ -42,18 +41,40 @@ const resolveIsTrackProducer = (
   return identities.has(producerKey);
 };
 
+const buildCommentThreads = (comments: TrackComment[]): TrackCommentThread[] => {
+  const roots = [...comments]
+    .filter((comment) => !comment.parentId)
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  const repliesByParentId = new Map<string, TrackComment[]>();
+
+  [...comments]
+    .filter((comment) => Boolean(comment.parentId))
+    .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))
+    .forEach((reply) => {
+      const parentId = reply.parentId as string;
+      const replies = repliesByParentId.get(parentId) ?? [];
+      replies.push(reply);
+      repliesByParentId.set(parentId, replies);
+    });
+
+  return roots.map((comment) => ({
+    comment,
+    replies: repliesByParentId.get(comment.id) ?? [],
+  }));
+};
+
 export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectionProps) => {
-  const dispatch = useAppDispatch();
   const sessionUser = useAppSelector(selectSessionUser);
   const sessionProfile = useAppSelector(selectSessionUserProfile);
-  const commentThreadsSelector = useMemo(() => selectTrackCommentThreads(trackId), [trackId]);
-  const commentThreads = useAppSelector(commentThreadsSelector);
-  const totalComments = useAppSelector(selectTrackCommentCount(trackId));
+  const { data: comments = [], isLoading, isError } = useGetCommentsQuery(trackId, { skip: !trackId });
+  const [createCommentMutation, { isLoading: isSubmitting }] = useCreateCommentMutation();
 
   const [commentDraft, setCommentDraft] = useState('');
   const [replyDraft, setReplyDraft] = useState('');
   const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const commentThreads = useMemo(() => buildCommentThreads(comments), [comments]);
   const authorDisplayName = sessionProfile?.displayName ?? sessionUser?.displayName ?? 'Гость';
 
   const isTrackProducer = useMemo(() => {
@@ -68,7 +89,7 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
     );
   }, [authorDisplayName, producerDisplayName, sessionProfile?.aliases, sessionUser]);
 
-  const createComment = (
+  const createComment = async (
     event: FormEvent<HTMLFormElement>,
     options?: { parentId?: string; content?: string; resetReply?: boolean },
   ) => {
@@ -84,33 +105,20 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
       return;
     }
 
-    const isReply = Boolean(options?.parentId);
+    setSubmitError(null);
 
-    dispatch(
-      createTrackComment({
+    try {
+      await createCommentMutation({
         trackId,
         parentId: options?.parentId,
         content,
-        isProducerReply: isReply && isTrackProducer,
-        author: {
-          userId: sessionUser.id,
-          displayName: authorDisplayName,
-          role: sessionUser.role,
-          avatarUrl: sessionProfile?.avatarUrl ?? sessionUser.avatarUrl ?? null,
-        },
-      }),
-    );
-
-    dispatch(
-      pushNotification({
-        type: isReply && isTrackProducer ? 'PRODUCER_REPLY' : 'COMMENT',
-        title: isReply ? 'Ответ опубликован' : 'Комментарий опубликован',
-        description: `${producerDisplayName} • ${content.slice(0, 72)}`,
-        actionPath: `/tracks/${trackId}`,
-        actionLabel: 'Открыть обсуждение',
-        markAsRead: true,
-      }),
-    );
+        authorDisplayName,
+        authorAvatarUrl: sessionProfile?.avatarUrl ?? sessionUser.avatarUrl ?? null,
+      }).unwrap();
+    } catch {
+      setSubmitError('Не удалось отправить комментарий. Повторите попытку.');
+      return;
+    }
 
     if (options?.resetReply) {
       setReplyDraft('');
@@ -125,13 +133,9 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
     <section className='panel comments-section'>
       <div className='comments-section__head'>
         <h2 className='page-section__title'>Комментарии</h2>
-        <p className='page__subtitle'>
-          Треды по треку: ответы доступны всем авторизованным пользователям,
-          {isTrackProducer ? ' вы можете отвечать как продюсер.' : ' ответы продюсера выделяются отдельно.'}
-        </p>
       </div>
 
-      <form className='comments-section__composer' onSubmit={createComment}>
+      <form className='comments-section__composer' onSubmit={(event) => void createComment(event)}>
         <label className='field'>
           <span className='field__label'>Комментарий к треку</span>
           <textarea
@@ -139,7 +143,7 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
             placeholder='Напишите фидбек по аранжировке, настроению или лицензии...'
             value={commentDraft}
             onChange={(event) => setCommentDraft(event.target.value)}
-            disabled={!sessionUser}
+            disabled={!sessionUser || isSubmitting}
           />
         </label>
 
@@ -150,19 +154,24 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
               : 'Войдите, чтобы участвовать в обсуждении.'}
           </small>
 
-          <button type='submit' className='button button--primary' disabled={!sessionUser || !commentDraft.trim()}>
+          <button type='submit' className='button button--primary' disabled={!sessionUser || !commentDraft.trim() || isSubmitting}>
             <span className='button__content'>
               <span className='button__icon'>
                 <FiMessageSquare aria-hidden='true' />
               </span>
-              <span className='button__label'>Отправить</span>
+              <span className='button__label'>{isSubmitting ? 'Отправка...' : 'Отправить'}</span>
             </span>
           </button>
         </div>
       </form>
 
+      {submitError ? <small className='form-hint form-hint--danger'>{submitError}</small> : null}
+
       <div className='comments-section__list'>
-        {totalComments === 0 ? (
+        {isLoading ? <p className='page__subtitle'>Загружаем комментарии...</p> : null}
+        {isError ? <p className='form-hint form-hint--danger'>Не удалось загрузить комментарии.</p> : null}
+
+        {!isLoading && !isError && comments.length === 0 ? (
           <p className='page__subtitle'>Комментариев пока нет. Будьте первым в обсуждении.</p>
         ) : null}
 
@@ -232,7 +241,7 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
               <form
                 className='comments-section__reply-form'
                 onSubmit={(event) => {
-                  createComment(event, {
+                  void createComment(event, {
                     parentId: thread.comment.id,
                     content: replyDraft,
                     resetReply: true,
@@ -244,19 +253,16 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
                   <textarea
                     className='textarea'
                     value={replyDraft}
-                    placeholder={
-                      isTrackProducer
-                        ? 'Ответ от лица продюсера...'
-                        : 'Напишите ответ...'
-                    }
+                    placeholder={isTrackProducer ? 'Ответ от лица продюсера...' : 'Напишите ответ...'}
                     onChange={(event) => setReplyDraft(event.target.value)}
+                    disabled={isSubmitting}
                   />
                 </label>
 
                 <div className='row comments-section__reply-actions'>
-                  <button type='submit' className='button button--secondary' disabled={!replyDraft.trim()}>
+                  <button type='submit' className='button button--secondary' disabled={!replyDraft.trim() || isSubmitting}>
                     <span className='button__content'>
-                      <span className='button__label'>Отправить ответ</span>
+                      <span className='button__label'>{isSubmitting ? 'Отправка...' : 'Отправить ответ'}</span>
                     </span>
                   </button>
 
@@ -267,18 +273,13 @@ export const CommentsSection = ({ trackId, producerDisplayName }: CommentsSectio
                       setReplyTargetId(null);
                       setReplyDraft('');
                     }}
+                    disabled={isSubmitting}
                   >
                     <span className='button__content'>
                       <span className='button__label'>Отмена</span>
                     </span>
                   </button>
                 </div>
-
-                {isTrackProducer ? (
-                  <small className='page__subtitle'>
-                    Ответ будет помечен как сообщение продюсера.
-                  </small>
-                ) : null}
               </form>
             ) : null}
           </article>

@@ -154,7 +154,7 @@ export const CabinetProfileSection = ({
           <section className='panel profile-block'>
             <div className='profile-block__head'>
               <h3 className='page-section__title'>Недавние покупки</h3>
-              <p className='page__subtitle'>История checkout по текущему аккаунту.</p>
+              <p className='page__subtitle'>Последние оформленные покупки.</p>
             </div>
 
             {myPurchases.length === 0 ? (
@@ -264,7 +264,7 @@ export const CabinetProfileSection = ({
             <section className='panel profile-block'>
               <div className='profile-block__head'>
                 <h3 className='page-section__title'>Кабинет продюсера</h3>
-                <p className='page__subtitle'>Студийные страницы и публичный профиль автора используют одну модель идентичности.</p>
+                <p className='page__subtitle'>Переходы к управлению релизами и публичной странице.</p>
               </div>
 
               <div className='grid'>
@@ -303,9 +303,6 @@ export const CabinetProfileSection = ({
             <div className='profile-block__head'>
               <h3 className='page-section__title'>Пополнение токенов</h3>
             </div>
-            <p className='page__subtitle'>
-              Mock-граница: эмуляция платежного шлюза с записью операции в историю транзакций.
-            </p>
 
             <div className='grid'>
               {TOP_UP_PRESETS.map((amount) => (

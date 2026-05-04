@@ -5,11 +5,11 @@ import type { PayoutRequest, ProducerBalanceSnapshot } from '@/entities/payout/m
 export const payoutsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getPayouts: builder.query<PayoutRequest[], string>({
-      query: (producerId) => `/api/payouts?producerId=${producerId}`,
+      query: (producerId) => `/api/payouts?targetProducerId=${encodeURIComponent(producerId)}`,
       transformResponse: (response: ApiEnvelope<PayoutRequest[]>) => response.data,
     }),
     getPayoutSnapshot: builder.query<ProducerBalanceSnapshot, string>({
-      query: (producerId) => `/api/payouts/snapshot?producerId=${producerId}`,
+      query: (producerId) => `/api/payouts/snapshot?targetProducerId=${encodeURIComponent(producerId)}`,
       transformResponse: (response: ApiEnvelope<ProducerBalanceSnapshot>) => response.data,
     }),
     createPayoutRequest: builder.mutation<PayoutRequest, { producerId: string; amount: number; note?: string }>({

@@ -25,8 +25,17 @@ public class OrdersController {
 
     @PostMapping("/checkout")
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
-    public ApiResponse<OrderDto> checkout(@RequestBody CheckoutRequest request) {
-        return new ApiResponse<>(service.checkout(request));
+    public ApiResponse<OrderDto> checkout(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @RequestBody CheckoutRequest request
+    ) {
+        CheckoutRequest trustedRequest = new CheckoutRequest(
+            SessionPrincipalHelper.principalId(principal),
+            principal.getDisplayName(),
+            request.total(),
+            request.items()
+        );
+        return new ApiResponse<>(service.checkout(trustedRequest));
     }
 
     @GetMapping

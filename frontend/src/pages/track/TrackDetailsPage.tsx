@@ -4,12 +4,11 @@ import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { addCartItem } from '@/entities/cart/model/cart.slice';
 import type { LicenseType } from '@/entities/cart/model/cart.types';
 import {
-  selectIsTrackFavorited,
-  selectIsTrackLiked,
-  selectTrackViewCount,
-} from '@/entities/engagement/model/engagement.selectors';
-import { registerTrackView, toggleFavorite, toggleLike } from '@/entities/engagement/model/engagement.slice';
-import { selectHasExclusiveSaleForTrack } from '@/entities/order/model/order.selectors';
+  useGetMyFavoritesQuery,
+  useGetMyLikesQuery,
+  useSetTrackFavoriteMutation,
+  useSetTrackLikedMutation,
+} from '@/entities/engagement/api/engagement.api';
 import { usePlayerController } from '@/entities/player/lib/usePlayerController';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { useGetCatalogTracksQuery, useGetTrackByIdQuery } from '@/entities/track/api/tracks.api';
@@ -40,10 +39,10 @@ export const TrackDetailsPage = () => {
   const [isCoverViewerOpen, setIsCoverViewerOpen] = useState(false);
 
   const currentUser = useAppSelector(selectSessionUser);
-  const liked = useAppSelector(selectIsTrackLiked(trackId));
-  const favorited = useAppSelector(selectIsTrackFavorited(trackId));
-  const views = useAppSelector(selectTrackViewCount(trackId));
-  const isExclusiveSold = useAppSelector(selectHasExclusiveSaleForTrack(trackId));
+  const { data: likedTrackIds = [] } = useGetMyLikesQuery(undefined, { skip: !currentUser });
+  const { data: favoriteTrackIds = [] } = useGetMyFavoritesQuery(undefined, { skip: !currentUser });
+  const [setTrackLiked] = useSetTrackLikedMutation();
+  const [setTrackFavorite] = useSetTrackFavoriteMutation();
 
   const trackQuery = useGetTrackByIdQuery(trackId, { skip: !trackId });
   const relatedQuery = useGetCatalogTracksQuery(
@@ -68,12 +67,6 @@ export const TrackDetailsPage = () => {
   const relatedTracks = useMemo(() => {
     return (relatedQuery.data?.items ?? []).filter((item) => item.id !== trackId).slice(0, 6);
   }, [relatedQuery.data?.items, trackId]);
-
-  useEffect(() => {
-    if (trackId) {
-      dispatch(registerTrackView(trackId));
-    }
-  }, [dispatch, trackId]);
 
   useEffect(() => {
     if (!track) {
@@ -119,10 +112,13 @@ export const TrackDetailsPage = () => {
   }
 
   const isHiddenLifecycle = track.lifecycleStatus === 'HIDDEN' || track.lifecycleStatus === 'DRAFT';
+  const isExclusiveSold = track.isExclusiveSold;
   const isUnavailable = track.isArchived || isExclusiveSold || isHiddenLifecycle;
   const selectedPrice = resolveLicensePrice(selectedLicense, track.prices);
 
-  const likesCount = track.likes + (liked ? 1 : 0);
+  const liked = likedTrackIds.includes(track.id);
+  const favorited = favoriteTrackIds.includes(track.id);
+  const likesCount = track.likes;
 
   const addSelectedLicenseToCart = () => {
     dispatch(
@@ -147,7 +143,6 @@ export const TrackDetailsPage = () => {
       return;
     }
 
-    dispatch(registerTrackView(track.id));
     void playTrack(track, [track, ...relatedTracks]);
   };
 
@@ -167,13 +162,16 @@ export const TrackDetailsPage = () => {
             <TrackHero
               track={track}
               likesCount={likesCount}
-              viewsCount={views}
               liked={liked}
               favorited={favorited}
               isPlaying={isCurrentTrackPlaying}
               onTogglePlay={handleHeroTogglePlayback}
-              onToggleLike={() => dispatch(toggleLike(track.id))}
-              onToggleFavorite={() => dispatch(toggleFavorite(track.id))}
+              onToggleLike={() => {
+                if (currentUser) void setTrackLiked({ trackId: track.id, liked: !liked });
+              }}
+              onToggleFavorite={() => {
+                if (currentUser) void setTrackFavorite({ trackId: track.id, favorite: !favorited });
+              }}
               onOpenCover={() => setIsCoverViewerOpen(true)}
             />
 
@@ -195,7 +193,10 @@ export const TrackDetailsPage = () => {
 
           <section className='track-context-grid'>
             <MetadataSection track={track} />
-            <ProducerCompactCard producerDisplayName={track.producerDisplayName} />
+            <ProducerCompactCard
+              producerDisplayName={track.producerDisplayName}
+              producerId={track.producerId}
+            />
           </section>
 
           {relatedQuery.isLoading ? <LoadingState /> : null}

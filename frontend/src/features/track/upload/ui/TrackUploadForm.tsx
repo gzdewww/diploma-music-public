@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -274,8 +274,12 @@ export const TrackUploadForm = () => {
     }
   };
 
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    void handleSubmit(onSubmit)(event);
+  };
+
   return (
-    <form className='panel grid' onSubmit={handleSubmit(onSubmit)}>
+    <form className='panel grid' onSubmit={handleFormSubmit}>
       <Input
         label='Название трека'
         hint='Название видно покупателю в каталоге.'

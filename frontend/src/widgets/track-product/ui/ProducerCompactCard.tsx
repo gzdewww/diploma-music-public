@@ -1,30 +1,43 @@
-﻿import { IoArrowForward as FiArrowUpRight, IoStar as FiStar } from 'react-icons/io5';
+import { IoArrowForward as FiArrowUpRight, IoStar as FiStar } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { pushNotification } from '@/entities/notification/model/notification.slice';
-import {
-  selectIsFollowingProducer,
-} from '@/entities/subscription/model/subscription.selectors';
-import { toggleProducerFollow } from '@/entities/subscription/model/subscription.slice';
+import { useAppSelector } from '@/app/providers/store/hooks';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
-import { selectUserProfileByIdentity } from '@/entities/user/model/userProfile.selectors';
-import { buildFallbackProfile } from '@/entities/user/model/userProfile.utils';
+import {
+  useCreateSubscriptionMutation,
+  useDeleteSubscriptionMutation,
+  useGetSubscriptionsQuery,
+} from '@/entities/subscription/api/subscriptions.api';
+import { useGetPublicUserProfileQuery } from '@/entities/user/api/users.api';
+import { ProfileVerificationBadge } from '@/entities/user/ui/ProfileVerificationBadge';
 import { getProducerProfilePath } from '@/shared/lib/marketplaceLinks';
 import { UserAvatar } from '@/shared/ui/user-avatar/UserAvatar';
-import { ProfileVerificationBadge } from '@/entities/user/ui/ProfileVerificationBadge';
 
 interface ProducerCompactCardProps {
   producerDisplayName: string;
+  producerId?: string;
 }
 
 export const ProducerCompactCard = ({
   producerDisplayName,
+  producerId,
 }: ProducerCompactCardProps) => {
-  const dispatch = useAppDispatch();
   const sessionUser = useAppSelector(selectSessionUser);
-  const profileFromStore = useAppSelector(selectUserProfileByIdentity(producerDisplayName));
-  const profile = profileFromStore ?? buildFallbackProfile(producerDisplayName, 'PRODUCER');
-  const isFollowing = useAppSelector(selectIsFollowingProducer(profile.displayName));
+  const profileIdentity = producerId || producerDisplayName;
+  const profileQuery = useGetPublicUserProfileQuery(profileIdentity, { skip: !profileIdentity });
+  const { data: subscriptions = [] } = useGetSubscriptionsQuery(
+    { targetBuyerId: sessionUser?.id ?? '' },
+    { skip: !sessionUser },
+  );
+  const [createSubscription, createSubscriptionState] = useCreateSubscriptionMutation();
+  const [deleteSubscription, deleteSubscriptionState] = useDeleteSubscriptionMutation();
+
+  const profile = profileQuery.data ?? null;
+  const displayName = profile?.displayName ?? producerDisplayName;
+  const resolvedProducerId = profile?.userId ?? producerId ?? null;
+  const isFollowing = resolvedProducerId
+    ? subscriptions.some((subscription) => subscription.profileUserId === resolvedProducerId)
+    : false;
+  const isBusy = createSubscriptionState.isLoading || deleteSubscriptionState.isLoading;
 
   return (
     <section className='panel producer-compact'>
@@ -32,17 +45,15 @@ export const ProducerCompactCard = ({
         <UserAvatar
           size='md'
           className='producer-compact__avatar'
-          displayName={profile.displayName}
-          avatarUrl={profile.avatarUrl}
+          displayName={displayName}
+          avatarUrl={profile?.avatarUrl ?? null}
         />
 
         <div className='producer-compact__identity'>
           <small>Профиль продюсера</small>
-          <strong>{profile.displayName}</strong>
-          <p className='page__subtitle'>
-            {profile.bio || 'Автор трека и ключевой творческий контекст этой страницы.'}
-          </p>
-          <ProfileVerificationBadge status={profile.verificationStatus} />
+          <strong>{displayName}</strong>
+          {profile?.bio ? <p className='page__subtitle'>{profile.bio}</p> : null}
+          {profile ? <ProfileVerificationBadge status={profile.verificationStatus} /> : null}
         </div>
       </div>
 
@@ -50,28 +61,16 @@ export const ProducerCompactCard = ({
         <button
           type='button'
           className='button button--secondary'
-          disabled={!sessionUser}
+          disabled={!sessionUser || !resolvedProducerId || isBusy || sessionUser.id === resolvedProducerId}
           onClick={() => {
-            const wasFollowing = isFollowing;
-
-            dispatch(
-              toggleProducerFollow({
-                producerName: profile.displayName,
-                profileUserId: profile.userId,
-                source: 'TRACK_PAGE',
-              }),
-            );
-
-            dispatch(
-              pushNotification({
-                type: 'FOLLOW',
-                title: wasFollowing ? 'Подписка отменена' : 'Подписка оформлена',
-                description: `${profile.displayName}`,
-                actionPath: getProducerProfilePath(profile.displayName),
-                actionLabel: 'Открыть профиль',
-                markAsRead: true,
-              }),
-            );
+            if (!resolvedProducerId) {
+              return;
+            }
+            if (isFollowing) {
+              void deleteSubscription({ producerId: resolvedProducerId });
+              return;
+            }
+            void createSubscription({ producerId: resolvedProducerId });
           }}
         >
           <span className='button__content'>
@@ -84,7 +83,7 @@ export const ProducerCompactCard = ({
 
         <Link
           className='button button--ghost'
-          to={getProducerProfilePath(profile.displayName)}
+          to={getProducerProfilePath(displayName)}
         >
           <span className='button__content'>
             <span className='button__label'>Профиль автора</span>

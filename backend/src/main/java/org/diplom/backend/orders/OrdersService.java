@@ -43,10 +43,21 @@ public class OrdersService {
     @Transactional
     public OrderDto checkout(CheckoutRequest request) {
         List<CheckoutItemRequest> items = request.items() == null ? List.of() : request.items();
+        if (items.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Checkout items are required");
+        }
+        BigDecimal calculatedTotal = items.stream()
+            .map(CheckoutItemRequest::price)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (request.total() == null || calculatedTotal.compareTo(request.total()) != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Checkout total does not match items");
+        }
         BigDecimal buyerAvailableBalance = resolveAvailableBalance(request.buyerId());
         if (buyerAvailableBalance.compareTo(request.total()) < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Insufficient buyer balance");
         }
+
+        items.forEach(this::validateCheckoutItem);
 
         OrderEntity e = new OrderEntity();
         e.id = UUID.randomUUID().toString();
@@ -121,6 +132,38 @@ public class OrdersService {
             buyerId
         );
         return resolved == null ? BigDecimal.ZERO : resolved;
+    }
+
+    private void validateCheckoutItem(CheckoutItemRequest item) {
+        String lifecycleStatus;
+        try {
+            lifecycleStatus = jdbcTemplate.queryForObject(
+                "select lifecycle_status from tracks where id = ?",
+                String.class,
+                item.trackId()
+            );
+        } catch (EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Track not found: " + item.trackId());
+        }
+
+        if ("ARCHIVED".equalsIgnoreCase(lifecycleStatus) || TRACK_LIFECYCLE_HIDDEN.equalsIgnoreCase(lifecycleStatus)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Track is not available for checkout: " + item.trackId());
+        }
+
+        Long exclusiveLicenses = jdbcTemplate.queryForObject(
+            """
+            select count(*)
+            from licenses
+            where track_id = ? and upper(license_type) = ?
+            """,
+            Long.class,
+            item.trackId(),
+            LICENSE_TYPE_EXCLUSIVE
+        );
+
+        if (exclusiveLicenses != null && exclusiveLicenses > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Exclusive license has already been sold: " + item.trackId());
+        }
     }
 
     private String resolveProducerId(String trackId) {

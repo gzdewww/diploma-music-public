@@ -13,6 +13,13 @@ type TimelineEntry = {
   amountLabel: string;
 };
 
+const payoutStatusLabels: Record<string, string> = {
+  PENDING: 'Ожидает решения',
+  APPROVED: 'Одобрена',
+  REJECTED: 'Отклонена',
+  PAID: 'Выплачена',
+};
+
 export const StudioTransactionsPage = () => {
   const user = useAppSelector(selectSessionUser);
   const producerId = user?.id ?? '';
@@ -22,13 +29,13 @@ export const StudioTransactionsPage = () => {
 
   const timeline = useMemo<TimelineEntry[]>(() => {
     return producerTransactions
-      .filter((transaction) => transaction.type === 'CHECKOUT_CREDIT' || transaction.type === 'PAYOUT_REQUEST')
+      .filter((transaction) => transaction.type === 'SALE' || transaction.type === 'PAYOUT_REQUEST')
       .map((transaction) => ({
         id: transaction.id,
         createdAt: transaction.createdAt,
-        title: transaction.type === 'CHECKOUT_CREDIT' ? 'License sale' : 'Payout request',
+        title: transaction.type === 'SALE' ? 'Продажа лицензии' : 'Заявка на выплату',
         description: transaction.note,
-        amountLabel: `${transaction.direction === 'DEBIT' ? '-' : '+'}${transaction.amount} tokens`,
+        amountLabel: `${transaction.direction === 'DEBIT' ? '-' : '+'}${transaction.amount} ток.`,
       }))
       .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   }, [producerTransactions]);
@@ -36,17 +43,17 @@ export const StudioTransactionsPage = () => {
   return (
     <main className='page'>
       <header className='page__header'>
-        <h1 className='page__title'>Producer transactions</h1>
-        <p className='page__subtitle'>Financial timeline is loaded from server-side ledger transactions.</p>
+        <h1 className='page__title'>Транзакции продюсера</h1>
+        <p className='page__subtitle'>Продажи и заявки на выплаты.</p>
       </header>
 
       {timeline.length === 0 ? (
-        <EmptyState title='No operations yet' description='Records will appear after first sales and payout requests.' />
+        <EmptyState title='Операций пока нет' description='Записи появятся после первых продаж и заявок на выплату.' />
       ) : null}
 
       {timeline.length > 0 ? (
         <section className='panel grid'>
-          <h2 className='page-section__title'>Financial timeline</h2>
+          <h2 className='page-section__title'>Финансовая лента</h2>
           {timeline.map((entry) => (
             <article key={entry.id} className='row row--between'>
               <div>
@@ -64,12 +71,12 @@ export const StudioTransactionsPage = () => {
 
       {payoutRequests.length > 0 ? (
         <section className='panel grid'>
-          <h2 className='page-section__title'>Payout requests</h2>
+          <h2 className='page-section__title'>Заявки на выплаты</h2>
           {payoutRequests.map((request) => (
             <article key={request.id} className='row row--between'>
               <div>
-                <strong>{request.amount} tokens</strong>
-                <div className='page__subtitle'>Status: {request.status}</div>
+                <strong>{request.amount} ток.</strong>
+                <div className='page__subtitle'>{payoutStatusLabels[request.status] ?? request.status}</div>
               </div>
               <small className='page__subtitle'>{new Date(request.createdAt).toLocaleString('ru-RU')}</small>
             </article>

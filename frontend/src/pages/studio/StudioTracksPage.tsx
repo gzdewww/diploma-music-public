@@ -1,16 +1,12 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAppSelector } from '@/app/providers/store/hooks';
-import { selectPurchases } from '@/entities/order/model/order.selectors';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import {
   useGetCatalogTracksQuery,
   useUpdateTrackLifecycleMutation,
 } from '@/entities/track/api/tracks.api';
-import type {
-  TrackLifecycleStatus,
-  TrackSummary,
-} from '@/entities/track/model/track.types';
-import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import type { TrackLifecycleStatus } from '@/entities/track/model/track.types';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 import { ErrorState } from '@/shared/ui/states/ErrorState';
 import { LoadingState } from '@/shared/ui/states/LoadingState';
@@ -65,16 +61,9 @@ const resolveLifecycleActions = (status: TrackLifecycleStatus): LifecycleAction[
   ];
 };
 
-const hasExclusiveSale = (track: TrackSummary, purchases: ReturnType<typeof selectPurchases>) => {
-  return purchases.some((purchase) =>
-    purchase.items.some((item) => item.trackId === track.id && item.license === 'EXCLUSIVE'),
-  );
-};
-
 export const StudioTracksPage = () => {
   const location = useLocation();
   const user = useAppSelector(selectSessionUser);
-  const purchases = useAppSelector(selectPurchases);
   const tracksQuery = useGetCatalogTracksQuery({
     page: 1,
     pageSize: 250,
@@ -89,9 +78,9 @@ export const StudioTracksPage = () => {
   const myTracks = useMemo(
     () =>
       (tracksQuery.data?.items ?? [])
-        .filter((track) => track.producerDisplayName === user?.displayName)
+        .filter((track) => track.producerId === user?.id || track.producerDisplayName === user?.displayName)
         .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)),
-    [tracksQuery.data?.items, user?.displayName],
+    [tracksQuery.data?.items, user?.displayName, user?.id],
   );
 
   const handleLifecycleAction = async (trackId: string, lifecycleStatus: TrackLifecycleStatus) => {
@@ -130,8 +119,7 @@ export const StudioTracksPage = () => {
       {myTracks.length > 0 ? (
         <section className='panel grid'>
           {myTracks.map((track) => {
-            const isExclusiveSold = hasExclusiveSale(track, purchases);
-            const status = isExclusiveSold ? 'ARCHIVED' : track.lifecycleStatus;
+            const status = track.isExclusiveSold ? 'ARCHIVED' : track.lifecycleStatus;
             const actions = resolveLifecycleActions(status);
             const isBusy = pendingTrackId === track.id;
 
@@ -141,11 +129,13 @@ export const StudioTracksPage = () => {
                   <strong>{track.title}</strong>
                   <div className='row'>
                     <span className={`badge ${lifecycleBadgeClass[status]}`.trim()}>{lifecycleLabels[status]}</span>
-                    {isExclusiveSold ? <span className='badge badge--danger'>Exclusive sold</span> : null}
-                    <span className='track-meta-pill'>Created: {new Date(track.createdAt).toLocaleDateString('ru-RU')}</span>
+                    {track.isExclusiveSold ? <span className='badge badge--danger'>Exclusive продан</span> : null}
+                    <span className='track-meta-pill'>
+                      Создан: {new Date(track.createdAt).toLocaleDateString('ru-RU')}
+                    </span>
                   </div>
                   <small className='page__subtitle'>
-                    {track.genres[0] ?? 'Genre'} • {track.bpm} BPM • {track.key}
+                    {track.genres[0] ?? 'Жанр'} · {track.bpm} BPM · {track.key}
                   </small>
                 </div>
 
@@ -155,7 +145,7 @@ export const StudioTracksPage = () => {
                       key={action.status}
                       type='button'
                       className='button button--ghost'
-                      disabled={isBusy || isExclusiveSold || status === action.status}
+                      disabled={isBusy || track.isExclusiveSold || status === action.status}
                       onClick={() => void handleLifecycleAction(track.id, action.status)}
                     >
                       <span className='button__content'>
@@ -174,7 +164,9 @@ export const StudioTracksPage = () => {
 
       <div className='row section-row-spacer'>
         <Link className='button button--primary' to='/studio/upload'>
-          <span className='button__content'><span className='button__label'>Загрузить новый трек</span></span>
+          <span className='button__content'>
+            <span className='button__label'>Загрузить новый трек</span>
+          </span>
         </Link>
       </div>
     </main>

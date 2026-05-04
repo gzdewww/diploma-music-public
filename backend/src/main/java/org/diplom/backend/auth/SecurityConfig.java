@@ -40,7 +40,7 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/api/tracks/catalog", "/api/tracks/*", "/api/files/*", "/api/catalog/search").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/tracks/catalog", "/api/tracks/*", "/api/files/*", "/api/catalog/search", "/api/users/public-profiles/*").permitAll()
                 .requestMatchers(
                     "/api/auth/login/**",
                     "/api/auth/register",

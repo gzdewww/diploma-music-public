@@ -5,13 +5,13 @@ import type { AppNotification } from '@/entities/notification/model/notification
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getNotifications: builder.query<AppNotification[], string>({
-      query: (userId) => `/api/notifications?userId=${userId}`,
+      query: (userId) => `/api/notifications?targetUserId=${encodeURIComponent(userId)}`,
       transformResponse: (response: ApiEnvelope<AppNotification[]>) => response.data,
       providesTags: ['Notification'],
     }),
     markNotificationRead: builder.mutation<boolean, { userId: string; notificationId: string }>({
       query: ({ userId, notificationId }) => ({
-        url: `/api/notifications/${notificationId}/read?userId=${userId}`,
+        url: `/api/notifications/${notificationId}/read?targetUserId=${encodeURIComponent(userId)}`,
         method: 'PATCH',
       }),
       transformResponse: (response: ApiEnvelope<boolean>) => response.data,
@@ -19,7 +19,7 @@ export const notificationsApi = baseApi.injectEndpoints({
     }),
     markAllNotificationsRead: builder.mutation<boolean, { userId: string }>({
       query: ({ userId }) => ({
-        url: `/api/notifications/read-all?userId=${userId}`,
+        url: `/api/notifications/read-all?targetUserId=${encodeURIComponent(userId)}`,
         method: 'PATCH',
       }),
       transformResponse: (response: ApiEnvelope<boolean>) => response.data,

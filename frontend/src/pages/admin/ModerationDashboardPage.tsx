@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   IoArchiveSharp,
   IoBanSharp,
@@ -6,43 +6,31 @@ import {
   IoEyeOffSharp,
   IoTrashSharp,
 } from 'react-icons/io5';
-import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import { useAppSelector } from '@/app/providers/store/hooks';
 import {
-  selectModerationActionHistory,
-  selectModerationQueueStats,
-  selectModerationReportsSorted,
-} from '@/entities/moderation/model/moderation.selectors';
-import {
-  addModerationAction,
-  updateModerationReportStatus,
-} from '@/entities/moderation/model/moderation.slice';
-import type {
-  ModerationActorRole,
-  ModerationReport,
-  ModerationReportStatus,
-  ModerationTargetType,
-} from '@/entities/moderation/model/moderation.types';
+  useGetReportsQuery,
+  useUpdateReportStatusMutation,
+} from '@/entities/report/api/reports.api';
+import type { ReportRecord, ReportStatus, ReportTargetType } from '@/entities/report/model/report.types';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { useGetCatalogTracksQuery, useUpdateTrackLifecycleMutation } from '@/entities/track/api/tracks.api';
 import type { TrackLifecycleStatus, TrackSummary } from '@/entities/track/model/track.types';
 import { useGetUsersQuery, useSetUserBlockedStatusMutation } from '@/entities/user/api/users.api';
-import { selectAllUserProfiles } from '@/entities/user/model/userProfile.selectors';
 import type { UserProfile } from '@/entities/user/model/userProfile.types';
-import { normalizeProfileIdentity } from '@/entities/user/model/userProfile.utils';
 import { Button } from '@/shared/ui/button/Button';
 import { Modal } from '@/shared/ui/modal/Modal';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 import { ErrorState } from '@/shared/ui/states/ErrorState';
 import { LoadingState } from '@/shared/ui/states/LoadingState';
 
-const reportStatusLabel: Record<ModerationReportStatus, string> = {
+const reportStatusLabel: Record<ReportStatus, string> = {
   OPEN: 'Новый',
   IN_REVIEW: 'В работе',
   RESOLVED: 'Решен',
   REJECTED: 'Отклонен',
 };
 
-const reportTargetLabel: Record<ModerationTargetType, string> = {
+const reportTargetLabel: Record<ReportTargetType, string> = {
   TRACK: 'Трек',
   PROFILE: 'Профиль',
   DEAL: 'Сделка',
@@ -56,6 +44,7 @@ const trackLifecycleLabel: Record<TrackLifecycleStatus, string> = {
 };
 
 type TrackActionType = 'HIDE' | 'ARCHIVE' | 'DELETE';
+type ModerationActorRole = Extract<UserProfile['role'], 'ADMIN' | 'MODERATOR'>;
 
 type ModerationUserRow = {
   userId: string;
@@ -64,6 +53,11 @@ type ModerationUserRow = {
   role: UserProfile['role'];
   isBlocked: boolean;
   blockedReason: string | null;
+};
+
+type ModerationReportRow = ReportRecord & {
+  targetLabel: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH';
 };
 
 type PendingAction =
@@ -93,11 +87,18 @@ const canModerateUserRole = (
     return true;
   }
 
-  if (actorRole === 'MODERATOR') {
-    return targetRole !== 'ADMIN' && targetRole !== 'MODERATOR';
-  }
+  return targetRole !== 'ADMIN' && targetRole !== 'MODERATOR';
+};
 
-  return false;
+const resolveReportPriority = (report: ReportRecord): ModerationReportRow['priority'] => {
+  const reason = report.reason.toLowerCase();
+  if (report.targetType === 'DEAL' || reason.includes('fraud') || reason.includes('scam')) {
+    return 'HIGH';
+  }
+  if (reason.includes('abuse') || reason.includes('harass') || reason.includes('copyright')) {
+    return 'MEDIUM';
+  }
+  return 'LOW';
 };
 
 const resolveTrackActionMeta = (actionType: TrackActionType) => {
@@ -106,7 +107,6 @@ const resolveTrackActionMeta = (actionType: TrackActionType) => {
       actionLabel: 'Скрыть трек',
       successLabel: 'Трек скрыт из каталога.',
       note: 'Контент скрыт модерацией.',
-      actionType: 'TRACK_HIDDEN' as const,
     };
   }
 
@@ -115,32 +115,24 @@ const resolveTrackActionMeta = (actionType: TrackActionType) => {
       actionLabel: 'Архивировать трек',
       successLabel: 'Трек отправлен в архив.',
       note: 'Контент архивирован модерацией.',
-      actionType: 'TRACK_ARCHIVED' as const,
     };
   }
 
   return {
     actionLabel: 'Удалить трек',
-    successLabel: 'Трек удален через soft-delete (архив).',
-    note: 'Удаление в локальной границе выполнено как soft-delete через архив.',
-    actionType: 'TRACK_DELETED_SOFT' as const,
+    successLabel: 'Трек архивирован как soft-delete.',
+    note: 'Удаление выполнено через архивирование трека.',
   };
 };
 
 export const ModerationDashboardPage = () => {
-  const dispatch = useAppDispatch();
-
   const sessionUser = useAppSelector(selectSessionUser);
-  const reports = useAppSelector(selectModerationReportsSorted);
-  const queueStats = useAppSelector(selectModerationQueueStats);
-  const actionHistory = useAppSelector(selectModerationActionHistory);
-  const profiles = useAppSelector(selectAllUserProfiles);
-
   const actorRole: ModerationActorRole | null =
     sessionUser?.role === 'ADMIN' || sessionUser?.role === 'MODERATOR'
       ? sessionUser.role
       : null;
 
+  const reportsQuery = useGetReportsQuery();
   const usersQuery = useGetUsersQuery();
   const tracksQuery = useGetCatalogTracksQuery({
     page: 1,
@@ -149,14 +141,14 @@ export const ModerationDashboardPage = () => {
     includeUnpublished: true,
   });
 
+  const [updateReportStatus] = useUpdateReportStatusMutation();
   const [updateTrackLifecycle] = useUpdateTrackLifecycleMutation();
   const [setUserBlockedStatus] = useSetUserBlockedStatusMutation();
 
-  const [reportStatusFilter, setReportStatusFilter] = useState<ModerationReportStatus | 'ALL'>('ALL');
-  const [reportTargetFilter, setReportTargetFilter] = useState<ModerationTargetType | 'ALL'>('ALL');
+  const [reportStatusFilter, setReportStatusFilter] = useState<ReportStatus | 'ALL'>('ALL');
+  const [reportTargetFilter, setReportTargetFilter] = useState<ReportTargetType | 'ALL'>('ALL');
   const [trackStatusFilter, setTrackStatusFilter] = useState<TrackLifecycleStatus | 'ALL'>('ALL');
   const [userFilter, setUserFilter] = useState<'ALL' | 'BLOCKED' | 'ACTIVE'>('ALL');
-
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState('');
   const [actionNote, setActionNote] = useState('');
@@ -164,74 +156,60 @@ export const ModerationDashboardPage = () => {
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const profileByIdentity = useMemo(() => {
-    const map = new Map<string, UserProfile>();
-
-    profiles.forEach((profile) => {
-      map.set(normalizeProfileIdentity(profile.userId), profile);
-      map.set(normalizeProfileIdentity(profile.displayName), profile);
-      profile.aliases.forEach((alias) => {
-        map.set(normalizeProfileIdentity(alias), profile);
-      });
-    });
-
-    return map;
-  }, [profiles]);
-
   const moderationUsers = useMemo<ModerationUserRow[]>(() => {
-    const fromQuery = (usersQuery.data ?? []).map<ModerationUserRow>((user) => {
-      const profile =
-        profileByIdentity.get(normalizeProfileIdentity(user.displayName)) ??
-        profileByIdentity.get(normalizeProfileIdentity(String(user.id)));
-
-      return {
-        userId: profile?.userId ?? String(user.id),
-        displayName: profile?.displayName ?? user.displayName,
+    return (usersQuery.data ?? [])
+      .map((user) => ({
+        userId: user.id,
+        displayName: user.displayName,
         email: user.email,
-        role: profile?.role ?? (user.role.name as UserProfile['role']),
-        isBlocked: profile?.isBlocked ?? false,
-        blockedReason: profile?.blockedReason ?? null,
-      };
-    });
+        role: user.role.name as UserProfile['role'],
+        isBlocked: user.isBlocked,
+        blockedReason: user.blockedReason,
+      }))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru-RU'));
+  }, [usersQuery.data]);
 
-    const existing = new Set(fromQuery.map((row) => normalizeProfileIdentity(row.userId)));
+  const tracksById = useMemo(() => {
+    return new Map((tracksQuery.data?.items ?? []).map((track) => [track.id, track]));
+  }, [tracksQuery.data?.items]);
 
-    profiles.forEach((profile) => {
-      const key = normalizeProfileIdentity(profile.userId);
-      if (existing.has(key)) {
-        return;
-      }
+  const usersById = useMemo(() => {
+    return new Map(moderationUsers.map((user) => [user.userId, user]));
+  }, [moderationUsers]);
 
-      fromQuery.push({
-        userId: profile.userId,
-        displayName: profile.displayName,
-        email: `${profile.displayName.toLowerCase().replace(/\s+/g, '.')}@local.test`,
-        role: profile.role,
-        isBlocked: profile.isBlocked,
-        blockedReason: profile.blockedReason,
+  const reports = useMemo<ModerationReportRow[]>(() => {
+    return [...(reportsQuery.data ?? [])]
+      .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+      .map((report) => {
+        const track = report.targetType === 'TRACK' ? tracksById.get(report.targetId) : null;
+        const user = report.targetType === 'PROFILE' ? usersById.get(report.targetId) : null;
+        return {
+          ...report,
+          targetLabel: track?.title ?? user?.displayName ?? `${report.targetType} ${report.targetId}`,
+          priority: resolveReportPriority(report),
+        };
       });
-    });
+  }, [reportsQuery.data, tracksById, usersById]);
 
-    return fromQuery.sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru-RU'));
-  }, [profileByIdentity, profiles, usersQuery.data]);
+  const queueStats = useMemo(() => {
+    return {
+      total: reports.length,
+      open: reports.filter((report) => report.status === 'OPEN').length,
+      inReview: reports.filter((report) => report.status === 'IN_REVIEW').length,
+      resolved: reports.filter((report) => report.status === 'RESOLVED').length,
+      highPriority: reports.filter((report) => report.priority === 'HIGH').length,
+    };
+  }, [reports]);
 
   const moderationTracks = useMemo(() => {
     const tracks = tracksQuery.data?.items ?? [];
-
-    return tracks.filter((track) => {
-      if (trackStatusFilter === 'ALL') {
-        return true;
-      }
-
-      return track.lifecycleStatus === trackStatusFilter;
-    });
+    return tracks.filter((track) => trackStatusFilter === 'ALL' || track.lifecycleStatus === trackStatusFilter);
   }, [trackStatusFilter, tracksQuery.data?.items]);
 
   const filteredReports = useMemo(() => {
     return reports.filter((report) => {
       const byStatus = reportStatusFilter === 'ALL' || report.status === reportStatusFilter;
       const byTarget = reportTargetFilter === 'ALL' || report.targetType === reportTargetFilter;
-
       return byStatus && byTarget;
     });
   }, [reportStatusFilter, reportTargetFilter, reports]);
@@ -241,7 +219,6 @@ export const ModerationDashboardPage = () => {
       if (userFilter === 'ALL') {
         return true;
       }
-
       return userFilter === 'BLOCKED' ? user.isBlocked : !user.isBlocked;
     });
   }, [moderationUsers, userFilter]);
@@ -250,64 +227,26 @@ export const ModerationDashboardPage = () => {
     return reports.find((report) => report.id === selectedReportId) ?? null;
   }, [reports, selectedReportId]);
 
-  const selectedTrack = useMemo(() => {
-    if (!selectedReport || selectedReport.targetType !== 'TRACK') {
-      return null;
-    }
-
-    return (tracksQuery.data?.items ?? []).find((track) => track.id === selectedReport.targetId) ?? null;
-  }, [selectedReport, tracksQuery.data?.items]);
-
-  const selectedProfileTarget = useMemo(() => {
-    if (!selectedReport || selectedReport.targetType !== 'PROFILE') {
-      return null;
-    }
-
-    return (
-      moderationUsers.find((user) => user.userId === selectedReport.targetId) ??
-      moderationUsers.find((user) => normalizeProfileIdentity(user.displayName) === normalizeProfileIdentity(selectedReport.targetLabel)) ??
-      null
-    );
-  }, [moderationUsers, selectedReport]);
-
+  const selectedTrack = selectedReport?.targetType === 'TRACK'
+    ? tracksById.get(selectedReport.targetId) ?? null
+    : null;
+  const selectedProfileTarget = selectedReport?.targetType === 'PROFILE'
+    ? usersById.get(selectedReport.targetId) ?? null
+    : null;
   const isBackofficeUser = Boolean(actorRole);
 
-  const handleReportStatusChange = (report: ModerationReport, status: ModerationReportStatus) => {
+  const handleReportStatusChange = async (report: ModerationReportRow, status: ReportStatus) => {
     if (!sessionUser || !actorRole || !isBackofficeUser) {
       return;
     }
 
-    const note = reviewNote.trim();
-
-    dispatch(
-      updateModerationReportStatus({
-        reportId: report.id,
-        status,
-        actorId: sessionUser.id,
-        actorDisplayName: sessionUser.displayName,
-        actorRole,
-        note,
-      }),
-    );
-
-    dispatch(
-      addModerationAction({
-        id: `moderation-action-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        actorId: sessionUser.id,
-        actorDisplayName: sessionUser.displayName,
-        actorRole,
-        actionType: 'REPORT_STATUS_CHANGED',
-        targetType: 'REPORT',
-        targetId: report.id,
-        targetLabel: report.targetLabel,
-        note: note || `Статус репорта обновлен: ${reportStatusLabel[status]}`,
-        relatedReportId: report.id,
-      }),
-    );
-
-    setStatusMessage(`Репорт ${report.id} переведен в статус: ${reportStatusLabel[status]}.`);
-    setReviewNote('');
+    try {
+      await updateReportStatus({ reportId: report.id, status }).unwrap();
+      setStatusMessage(`Репорт ${report.id} переведен в статус: ${reportStatusLabel[status]}.`);
+      setReviewNote('');
+    } catch {
+      setStatusMessage('Не удалось обновить статус репорта.');
+    }
   };
 
   const openTrackActionConfirmation = (
@@ -358,33 +297,11 @@ export const ModerationDashboardPage = () => {
           lifecycleStatus: pendingAction.nextStatus,
         }).unwrap();
 
-        dispatch(
-          addModerationAction({
-            id: `moderation-action-${Date.now()}`,
-            createdAt: new Date().toISOString(),
-            actorId: sessionUser.id,
-            actorDisplayName: sessionUser.displayName,
-            actorRole,
-            actionType: meta.actionType,
-            targetType: 'TRACK',
-            targetId: pendingAction.track.id,
-            targetLabel: pendingAction.track.title,
-            note: actionNote.trim() || meta.note,
-            relatedReportId: pendingAction.relatedReportId,
-          }),
-        );
-
         if (pendingAction.relatedReportId) {
-          dispatch(
-            updateModerationReportStatus({
-              reportId: pendingAction.relatedReportId,
-              status: 'RESOLVED',
-              actorId: sessionUser.id,
-              actorDisplayName: sessionUser.displayName,
-              actorRole,
-              note: actionNote.trim() || meta.note,
-            }),
-          );
+          await updateReportStatus({
+            reportId: pendingAction.relatedReportId,
+            status: 'RESOLVED',
+          }).unwrap();
         }
 
         setStatusMessage(meta.successLabel);
@@ -396,41 +313,11 @@ export const ModerationDashboardPage = () => {
           actorRole,
         }).unwrap();
 
-        dispatch(
-          addModerationAction({
-            id: `moderation-action-${Date.now()}`,
-            createdAt: new Date().toISOString(),
-            actorId: sessionUser.id,
-            actorDisplayName: sessionUser.displayName,
-            actorRole,
-            actionType: pendingAction.nextBlockedState ? 'USER_BLOCKED' : 'USER_UNBLOCKED',
-            targetType: 'USER',
-            targetId: pendingAction.user.userId,
-            targetLabel: pendingAction.user.displayName,
-            note:
-              actionNote.trim() ||
-              (pendingAction.nextBlockedState
-                ? 'Пользователь ограничен модерацией.'
-                : 'Ограничение пользователя снято.'),
-            relatedReportId: pendingAction.relatedReportId,
-          }),
-        );
-
         if (pendingAction.relatedReportId) {
-          dispatch(
-            updateModerationReportStatus({
-              reportId: pendingAction.relatedReportId,
-              status: 'RESOLVED',
-              actorId: sessionUser.id,
-              actorDisplayName: sessionUser.displayName,
-              actorRole,
-              note:
-                actionNote.trim() ||
-                (pendingAction.nextBlockedState
-                  ? 'Профиль ограничен модерацией.'
-                  : 'Ограничение профиля снято.'),
-            }),
-          );
+          await updateReportStatus({
+            reportId: pendingAction.relatedReportId,
+            status: 'RESOLVED',
+          }).unwrap();
         }
 
         setStatusMessage(
@@ -453,7 +340,7 @@ export const ModerationDashboardPage = () => {
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title page__title--dense'>Модерация</h1>
-        <p className='page__subtitle'>Очереди репортов, triage, контент-контроль и модерация пользователей.</p>
+        <p className='page__subtitle'>Очереди репортов, проверка контента и модерация пользователей.</p>
       </header>
 
       <section className='studio-stats'>
@@ -489,7 +376,7 @@ export const ModerationDashboardPage = () => {
             <select
               className='select'
               value={reportStatusFilter}
-              onChange={(event) => setReportStatusFilter(event.target.value as ModerationReportStatus | 'ALL')}
+              onChange={(event) => setReportStatusFilter(event.target.value as ReportStatus | 'ALL')}
             >
               <option value='ALL'>Все</option>
               <option value='OPEN'>Новый</option>
@@ -504,7 +391,7 @@ export const ModerationDashboardPage = () => {
             <select
               className='select'
               value={reportTargetFilter}
-              onChange={(event) => setReportTargetFilter(event.target.value as ModerationTargetType | 'ALL')}
+              onChange={(event) => setReportTargetFilter(event.target.value as ReportTargetType | 'ALL')}
             >
               <option value='ALL'>Все</option>
               <option value='TRACK'>Трек</option>
@@ -514,7 +401,9 @@ export const ModerationDashboardPage = () => {
           </label>
         </div>
 
-        {filteredReports.length === 0 ? (
+        {reportsQuery.isLoading ? <LoadingState message='Загружаем репорты...' /> : null}
+        {reportsQuery.isError ? <ErrorState message='Не удалось загрузить репорты.' /> : null}
+        {!reportsQuery.isLoading && filteredReports.length === 0 ? (
           <EmptyState title='Репортов по фильтру нет' description='Измените фильтры или дождитесь новых обращений.' />
         ) : (
           <div className='grid'>
@@ -532,15 +421,10 @@ export const ModerationDashboardPage = () => {
                 <p className='page__subtitle'>
                   Причина: <strong>{report.reason}</strong>
                 </p>
-                {report.comment ? <p className='page__subtitle'>{report.comment}</p> : null}
                 <small className='page__subtitle'>
-                  От: {report.reporterDisplayName} • {new Date(report.createdAt).toLocaleString('ru-RU')}
+                  Автор: {report.reporterId} · {new Date(report.createdAt).toLocaleString('ru-RU')}
                 </small>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  onClick={() => setSelectedReportId(report.id)}
-                >
+                <Button type='button' variant='ghost' onClick={() => setSelectedReportId(report.id)}>
                   Открыть тикет
                 </Button>
               </article>
@@ -559,33 +443,33 @@ export const ModerationDashboardPage = () => {
           </div>
 
           <p className='page__subtitle'>
-            {reportTargetLabel[selectedReport.targetType]} • {selectedReport.targetLabel}
+            {reportTargetLabel[selectedReport.targetType]} · {selectedReport.targetLabel}
           </p>
 
           <div className='track-card__meta'>
             <span className='track-meta-pill'>Статус: {reportStatusLabel[selectedReport.status]}</span>
             <span className='track-meta-pill'>Приоритет: {selectedReport.priority}</span>
-            <span className='track-meta-pill'>Reporter: {selectedReport.reporterDisplayName}</span>
+            <span className='track-meta-pill'>Автор: {selectedReport.reporterId}</span>
           </div>
 
           <label className='field'>
             <span className='field__label'>Комментарий ревью</span>
             <textarea
               className='textarea'
-              placeholder='Решение, примечание, ссылка на действие'
+              placeholder='Решение или примечание'
               value={reviewNote}
               onChange={(event) => setReviewNote(event.target.value)}
             />
           </label>
 
           <div className='row'>
-            <Button type='button' variant='secondary' onClick={() => handleReportStatusChange(selectedReport, 'IN_REVIEW')}>
+            <Button type='button' variant='secondary' onClick={() => void handleReportStatusChange(selectedReport, 'IN_REVIEW')}>
               Взять в работу
             </Button>
-            <Button type='button' onClick={() => handleReportStatusChange(selectedReport, 'RESOLVED')}>
+            <Button type='button' onClick={() => void handleReportStatusChange(selectedReport, 'RESOLVED')}>
               Решено
             </Button>
-            <Button type='button' variant='danger' onClick={() => handleReportStatusChange(selectedReport, 'REJECTED')}>
+            <Button type='button' variant='danger' onClick={() => void handleReportStatusChange(selectedReport, 'REJECTED')}>
               Отклонить
             </Button>
           </div>
@@ -646,20 +530,6 @@ export const ModerationDashboardPage = () => {
               </div>
             </section>
           ) : null}
-
-          <section className='grid'>
-            <strong>История тикета</strong>
-            {selectedReport.history.map((entry) => (
-              <article key={entry.id} className='row row--between'>
-                <div>
-                  <strong>{reportStatusLabel[entry.status]}</strong>
-                  <div className='page__subtitle'>{entry.note}</div>
-                  <small className='page__subtitle'>{entry.actorDisplayName}</small>
-                </div>
-                <small className='page__subtitle'>{new Date(entry.createdAt).toLocaleString('ru-RU')}</small>
-              </article>
-            ))}
-          </section>
         </section>
       ) : null}
 
@@ -792,30 +662,6 @@ export const ModerationDashboardPage = () => {
         })}
       </section>
 
-      <section className='panel grid'>
-        <div className='row row--between'>
-          <h2 className='page-section__title'>История действий модерации</h2>
-          <span className='track-meta-pill'>{actionHistory.length} записей</span>
-        </div>
-
-        {actionHistory.length === 0 ? (
-          <EmptyState title='История действий пуста' description='Действия появятся после первых moderation-операций.' />
-        ) : (
-          actionHistory.slice(0, 20).map((action) => (
-            <article key={action.id} className='row row--between'>
-              <div>
-                <strong>{action.actionType}</strong>
-                <div className='page__subtitle'>{action.targetLabel}</div>
-                <small className='page__subtitle'>{action.note}</small>
-              </div>
-              <small className='page__subtitle'>
-                {new Date(action.createdAt).toLocaleString('ru-RU')} • {action.actorDisplayName}
-              </small>
-            </article>
-          ))
-        )}
-      </section>
-
       <Modal
         isOpen={Boolean(pendingAction)}
         onClose={() => setPendingAction(null)}
@@ -843,7 +689,7 @@ export const ModerationDashboardPage = () => {
               <span className='field__label'>Комментарий действия</span>
               <textarea
                 className='textarea'
-                placeholder='Причина или комментарий для action history'
+                placeholder='Причина или комментарий'
                 value={actionNote}
                 onChange={(event) => setActionNote(event.target.value)}
               />
@@ -854,9 +700,7 @@ export const ModerationDashboardPage = () => {
                 type='button'
                 variant='danger'
                 disabled={Boolean(pendingActionKey)}
-                onClick={() => {
-                  void confirmPendingAction();
-                }}
+                onClick={() => void confirmPendingAction()}
               >
                 {pendingActionKey ? 'Применяем...' : 'Подтвердить'}
               </Button>

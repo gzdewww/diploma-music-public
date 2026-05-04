@@ -17,7 +17,13 @@ class SubscriptionsControllerContractTest {
         SubscriptionsService service = Mockito.mock(SubscriptionsService.class);
         SubscriptionsController controller = new SubscriptionsController(service);
         SessionPrincipal admin = new SessionPrincipal(UUID.randomUUID(), "admin@diplom.org", "Admin", AppRole.ADMIN, true);
-        when(service.list("buyer-2")).thenReturn(List.of(new SubscriptionResponse("1", "buyer-2", "producer-1", "2026-01-01T00:00:00Z")));
+        when(service.list("buyer-2")).thenReturn(List.of(new SubscriptionResponse(
+            "1",
+            "buyer-2",
+            "producer-1",
+            "Producer One",
+            "2026-01-01T00:00:00Z"
+        )));
 
         var response = controller.byBuyer(admin, "buyer-2", null);
 

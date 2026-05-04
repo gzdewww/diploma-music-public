@@ -1,7 +1,6 @@
 ﻿import { Outlet, useMatches } from 'react-router-dom';
 import { type CSSProperties, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { ensureMessagingBootstrap } from '@/entities/message/model/message.slice';
 import { upsertNotification, setNotificationsTransportMode } from '@/entities/notification/model/notification.slice';
 import type { AppNotification } from '@/entities/notification/model/notification.types';
 import { selectPlayerCurrentTrack } from '@/entities/player/model/player.selectors';
@@ -120,13 +119,6 @@ export const AppShell = () => {
     }
 
     dispatch(ensureSessionUserProfile(sessionUser));
-    dispatch(
-      ensureMessagingBootstrap({
-        userId: sessionUser.id,
-        displayName: sessionUser.displayName,
-        role: sessionUser.role,
-      }),
-    );
   }, [dispatch, sessionUser]);
 
   useEffect(() => {

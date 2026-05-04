@@ -170,7 +170,7 @@ export const ProducerProfileSection = ({
             {!isCatalogLoading && !isCatalogError && producerTracks.length === 0 ? (
               <EmptyState
                 title='Треки продюсера не найдены'
-                description='Проверьте идентификатор профиля или загрузите треки через studio upload.'
+                description='Проверьте идентификатор профиля или добавьте релизы в студии.'
               />
             ) : null}
             {producerFeaturedTracks.length > 0 ? (
@@ -248,7 +248,6 @@ export const ProducerProfileSection = ({
             <section className='panel profile-block'>
               <div className='profile-block__head'>
                 <h3 className='page-section__title'>Модерация верификации</h3>
-                <p className='page__subtitle'>Mock boundary: действия фиксируются локально до подключения moderation API.</p>
               </div>
 
               <label className='field'>

@@ -116,10 +116,6 @@ export const PurchasedContentAccess = ({
                     </span>
                   </Link>
                 </div>
-
-                <small className='purchased-content__note'>
-                  Файлы выдаются через backend endpoint с временными безопасными ссылками.
-                </small>
               </article>
             );
           })}

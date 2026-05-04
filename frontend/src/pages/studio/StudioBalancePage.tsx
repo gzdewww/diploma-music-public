@@ -36,38 +36,38 @@ export const StudioBalancePage = () => {
       const response = await createPayoutRequest({
         producerId: user.id,
         amount: availableForPayout,
-        note: 'Payout requested by producer from studio balance page.',
+        note: 'Заявка на выплату от продюсера.',
       }).unwrap();
 
-      setRequestStatus(`Payout request for ${response.amount} tokens has been sent. Status: ${response.status}.`);
+      setRequestStatus(`Заявка на выплату ${response.amount} ток. отправлена.`);
     } catch {
-      setRequestStatus('Failed to send payout request. Please try again later.');
+      setRequestStatus('Не удалось отправить заявку на выплату. Повторите попытку позже.');
     }
   };
 
   return (
     <main className='page'>
       <header className='page__header'>
-        <h1 className='page__title'>Balance and payouts</h1>
-        <p className='page__subtitle'>Platform fee is already reflected in sales. Minimum payout: 1000 tokens.</p>
+        <h1 className='page__title'>Баланс и выплаты</h1>
+        <p className='page__subtitle'>Комиссия уже учтена в продажах. Минимальная выплата: 1000 токенов.</p>
       </header>
 
       <section className='studio-stats'>
         <article className='panel studio-stat-card'>
-          <strong className='kpi-value'>{grossRevenue} tokens</strong>
-          <span className='kpi-label'>Gross license sales</span>
+          <strong className='kpi-value'>{grossRevenue} ток.</strong>
+          <span className='kpi-label'>Продажи лицензий</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong className='kpi-value'>{creditedRevenue} tokens</strong>
-          <span className='kpi-label'>Credited to producer</span>
+          <strong className='kpi-value'>{creditedRevenue} ток.</strong>
+          <span className='kpi-label'>Начислено продюсеру</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong className='kpi-value'>{pendingPayout} tokens</strong>
-          <span className='kpi-label'>Pending payout</span>
+          <strong className='kpi-value'>{pendingPayout} ток.</strong>
+          <span className='kpi-label'>Ожидает выплаты</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong className='kpi-value'>{availableForPayout} tokens</strong>
-          <span className='kpi-label'>Available for payout</span>
+          <strong className='kpi-value'>{availableForPayout} ток.</strong>
+          <span className='kpi-label'>Доступно к выводу</span>
         </article>
       </section>
 
@@ -79,14 +79,14 @@ export const StudioBalancePage = () => {
           onClick={() => void handleRequestPayout()}
         >
           <span className='button__content'>
-            <span className='button__label'>Request payout</span>
+            <span className='button__label'>Запросить выплату</span>
           </span>
         </button>
 
         {!canRequestPayout ? (
-          <p className='page__subtitle'>You need {payoutShortfall} more tokens to request payout.</p>
+          <p className='page__subtitle'>До минимальной выплаты не хватает {payoutShortfall} ток.</p>
         ) : (
-          <p className='page__subtitle'>A payout request for {availableForPayout} tokens will be submitted.</p>
+          <p className='page__subtitle'>Можно запросить выплату {availableForPayout} ток.</p>
         )}
 
         {requestStatus ? <p className='page__subtitle'>{requestStatus}</p> : null}

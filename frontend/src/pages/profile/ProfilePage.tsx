@@ -1,45 +1,32 @@
-﻿import { useEffect, useMemo, useState } from 'react';
-import { IoMusicalNotesSharp as FiMusic } from 'react-icons/io5';
+import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
+import { useGetMyFavoritesQuery } from '@/entities/engagement/api/engagement.api';
 import { useGetLicensesQuery } from '@/entities/license/api/licenses.api';
-import {
-  selectLicensesByBuyer,
-  selectPurchases,
-  selectTransactionsByUserDisplayName,
-  selectTransactionsByUserId,
-} from '@/entities/order/model/order.selectors';
-import { addTransactions } from '@/entities/order/model/order.slice';
-import { pushNotification } from '@/entities/notification/model/notification.slice';
-import type { TransactionRecord } from '@/entities/order/model/order.types';
+import { useGetOrdersQuery } from '@/entities/order/api/orders.api';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { changeTokenBalanceBy } from '@/entities/session/model/session.slice';
-import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
-import { toggleProducerFollow } from '@/entities/subscription/model/subscription.slice';
-import { normalizeProducerFollowKey } from '@/entities/subscription/model/subscription.types';
-import { useTopUpMutation } from '@/entities/transaction/api/transactions.api';
+import {
+  useCreateSubscriptionMutation,
+  useDeleteSubscriptionMutation,
+  useGetSubscriptionsQuery,
+} from '@/entities/subscription/api/subscriptions.api';
+import { useGetTransactionsQuery, useTopUpMutation } from '@/entities/transaction/api/transactions.api';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
 import type { TrackSummary } from '@/entities/track/model/track.types';
 import {
+  useGetPublicUserProfileQuery,
   useRequestUserVerificationMutation,
   useReviewUserVerificationMutation,
   useUpdateUserProfileMutation,
 } from '@/entities/user/api/users.api';
-import {
-  selectSessionUserProfile,
-  selectUserProfileByIdentity,
-} from '@/entities/user/model/userProfile.selectors';
-import { upsertUserProfile } from '@/entities/user/model/userProfile.slice';
+import { selectSessionUserProfile } from '@/entities/user/model/userProfile.selectors';
 import type {
   ReviewVerificationRequest,
   UserProfile,
   UserProfilePatch,
 } from '@/entities/user/model/userProfile.types';
-import {
-  buildFallbackProfile,
-  normalizeProfileIdentity,
-} from '@/entities/user/model/userProfile.utils';
-import { selectFavoriteTrackIds } from '@/entities/engagement/model/engagement.selectors';
+import { normalizeProfileIdentity } from '@/entities/user/model/userProfile.utils';
 import {
   buildProfileRoute,
   profileModeTitle,
@@ -51,6 +38,7 @@ import { ProducerProfileSection } from '@/pages/profile/ui/ProducerProfileSectio
 import { PublicProfileSection } from '@/pages/profile/ui/PublicProfileSection';
 import { cn } from '@/shared/lib/cn';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
+import { LoadingState } from '@/shared/ui/states/LoadingState';
 
 const buildIdentityMatchers = (identity: string, profile: UserProfile | null) => {
   const values = [identity, profile?.displayName ?? '', ...(profile?.aliases ?? [])]
@@ -71,25 +59,11 @@ const filterTracksByIdentity = (
     return [];
   }
 
-  return tracks.filter((track) => {
-    return matchers.has(normalizeProfileIdentity(track.producerDisplayName));
-  });
+  return tracks.filter((track) => matchers.has(normalizeProfileIdentity(track.producerDisplayName)));
 };
 
-const ensureFallbackProfile = (
-  identity: string,
-  profile: UserProfile | null,
-  role: 'BUYER' | 'PRODUCER',
-) => {
-  if (profile) {
-    return profile;
-  }
-
-  if (!identity.trim()) {
-    return null;
-  }
-
-  return buildFallbackProfile(identity, role);
+const resolveFollowId = (profile: UserProfile | null, tracks: TrackSummary[]) => {
+  return profile?.userId ?? tracks.find((track) => track.producerId)?.producerId ?? null;
 };
 
 export const ProfilePage = () => {
@@ -102,19 +76,7 @@ export const ProfilePage = () => {
 
   const sessionUser = useAppSelector(selectSessionUser);
   const sessionProfile = useAppSelector(selectSessionUserProfile);
-  const favoriteTrackIds = useAppSelector(selectFavoriteTrackIds);
-  const purchases = useAppSelector(selectPurchases);
-  const followedProducerNames = useAppSelector(selectFollowedProducerNames);
-  const followedProducerKeySet = useMemo(() => {
-    return new Set(followedProducerNames.map((name) => normalizeProducerFollowKey(name)));
-  }, [followedProducerNames]);
-
   const targetBuyerId = sessionUser?.id ?? '';
-  const buyerName = sessionUser?.displayName ?? '';
-
-  const localBuyerLicenses = useAppSelector(selectLicensesByBuyer(targetBuyerId));
-  const buyerTransactionsById = useAppSelector(selectTransactionsByUserId(targetBuyerId));
-  const buyerTransactionsByDisplayName = useAppSelector(selectTransactionsByUserDisplayName(buyerName));
 
   const [topUpStatus, setTopUpStatus] = useState<string | null>(null);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState<string | null>(null);
@@ -124,44 +86,48 @@ export const ProfilePage = () => {
   const [requestVerification, requestVerificationState] = useRequestUserVerificationMutation();
   const [reviewVerification, reviewVerificationState] = useReviewUserVerificationMutation();
   const [topUp] = useTopUpMutation();
+  const [createSubscription] = useCreateSubscriptionMutation();
+  const [deleteSubscription] = useDeleteSubscriptionMutation();
+
   const licensesQuery = useGetLicensesQuery({ targetBuyerId }, { skip: !targetBuyerId });
+  const ordersQuery = useGetOrdersQuery({ targetBuyerId }, { skip: !targetBuyerId });
+  const transactionsQuery = useGetTransactionsQuery(targetBuyerId, { skip: !targetBuyerId });
+  const { data: favoriteTrackIds = [] } = useGetMyFavoritesQuery(undefined, { skip: !sessionUser });
+  const { data: subscriptions = [] } = useGetSubscriptionsQuery(
+    { targetBuyerId },
+    { skip: !targetBuyerId },
+  );
+
+  const producerIdentity =
+    requestedIdentity ||
+    (profileMode === 'producer'
+      ? sessionProfile?.displayName ?? sessionUser?.displayName ?? ''
+      : '');
+  const publicProfileQuery = useGetPublicUserProfileQuery(requestedIdentity, {
+    skip: !requestedIdentity,
+  });
+  const producerProfileQuery = useGetPublicUserProfileQuery(producerIdentity, {
+    skip: !producerIdentity,
+  });
 
   const tracksQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 250, sort: 'popular' });
   const allTracks = useMemo(() => tracksQuery.data?.items ?? [], [tracksQuery.data?.items]);
 
   const buyerLicenses = useMemo(() => {
-    const map = new Map<string, typeof localBuyerLicenses[number]>();
+    return [...(licensesQuery.data ?? [])].sort((a, b) => +new Date(b.issuedAt) - +new Date(a.issuedAt));
+  }, [licensesQuery.data]);
 
-    localBuyerLicenses.forEach((license) => {
-      map.set(license.id, license);
-    });
-
-    (licensesQuery.data ?? []).forEach((license) => {
-      map.set(license.id, license);
-    });
-
-    return Array.from(map.values()).sort((a, b) => +new Date(b.issuedAt) - +new Date(a.issuedAt));
-  }, [licensesQuery.data, localBuyerLicenses]);
-
-  const myPurchases = useMemo(() => {
-    if (!sessionUser) {
-      return [];
-    }
-
-    return purchases.filter((purchase) => purchase.buyerId === sessionUser.id);
-  }, [purchases, sessionUser]);
+  const myPurchases = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data]);
 
   const purchasedTrackCount = useMemo(() => {
     const ids = new Set<string>();
 
-    myPurchases.forEach((purchase) => {
-      purchase.items.forEach((item) => {
-        ids.add(item.trackId);
-      });
+    buyerLicenses.forEach((license) => {
+      ids.add(license.trackId);
     });
 
     return ids.size;
-  }, [myPurchases]);
+  }, [buyerLicenses]);
 
   const favoriteTracks = useMemo(() => {
     if (allTracks.length === 0 || favoriteTrackIds.length === 0) {
@@ -173,97 +139,20 @@ export const ProfilePage = () => {
   }, [allTracks, favoriteTrackIds]);
 
   const buyerTransactions = useMemo(() => {
-    const map = new Map<string, TransactionRecord>();
+    return [...(transactionsQuery.data ?? [])].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  }, [transactionsQuery.data]);
 
-    buyerTransactionsById.forEach((transaction) => {
-      map.set(transaction.id, transaction);
-    });
-
-    buyerTransactionsByDisplayName.forEach((transaction) => {
-      map.set(transaction.id, transaction);
-    });
-
-    const fallbackPurchaseTransactions: TransactionRecord[] = myPurchases
-      .filter(
-        (purchase) =>
-          !Array.from(map.values()).some((transaction) => transaction.relatedOrderId === purchase.id),
-      )
-      .map((purchase) => ({
-        id: `txn-legacy-purchase-${purchase.id}`,
-        createdAt: purchase.createdAt,
-        userId: purchase.buyerId,
-        userDisplayName: purchase.buyerDisplayName,
-        type: 'PURCHASE',
-        direction: 'DEBIT',
-        amount: purchase.total,
-        status: 'COMPLETED',
-        note: `Покупка ${purchase.items.length} лицензий. Запись собрана из истории checkout.`,
-        relatedOrderId: purchase.id,
-      }));
-
-    fallbackPurchaseTransactions.forEach((transaction) => {
-      map.set(transaction.id, transaction);
-    });
-
-    return Array.from(map.values()).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  }, [buyerTransactionsByDisplayName, buyerTransactionsById, myPurchases]);
-
-  const producerIdentity =
-    requestedIdentity ||
-    (profileMode === 'producer'
-      ? sessionProfile?.displayName ?? sessionUser?.displayName ?? ''
-      : '');
-
-  const requestedProfile = useAppSelector(selectUserProfileByIdentity(requestedIdentity));
-  const producerProfileCandidate = useAppSelector(selectUserProfileByIdentity(producerIdentity));
+  const publicProfile = publicProfileQuery.data ?? null;
+  const producerProfile = producerProfileQuery.data ?? null;
 
   const producerTracks = useMemo(() => {
-    return filterTracksByIdentity(allTracks, producerIdentity, producerProfileCandidate);
-  }, [allTracks, producerIdentity, producerProfileCandidate]);
+    return filterTracksByIdentity(allTracks, producerIdentity, producerProfile);
+  }, [allTracks, producerIdentity, producerProfile]);
 
   const publicTracks = useMemo(() => {
-    return filterTracksByIdentity(allTracks, requestedIdentity, requestedProfile).slice(0, 12);
-  }, [allTracks, requestedIdentity, requestedProfile]);
+    return filterTracksByIdentity(allTracks, requestedIdentity, publicProfile).slice(0, 12);
+  }, [allTracks, requestedIdentity, publicProfile]);
 
-  const publicProfile = useMemo(() => {
-    return ensureFallbackProfile(
-      requestedIdentity,
-      requestedProfile,
-      publicTracks.length > 0 ? 'PRODUCER' : 'BUYER',
-    );
-  }, [publicTracks.length, requestedIdentity, requestedProfile]);
-
-  const producerProfile = useMemo(() => {
-    return ensureFallbackProfile(producerIdentity, producerProfileCandidate, 'PRODUCER');
-  }, [producerIdentity, producerProfileCandidate]);
-
-  useEffect(() => {
-    if (
-      profileMode === 'public' &&
-      publicProfile &&
-      requestedIdentity.trim() &&
-      !requestedProfile
-    ) {
-      dispatch(upsertUserProfile(publicProfile));
-    }
-  }, [dispatch, profileMode, publicProfile, requestedIdentity, requestedProfile]);
-
-  useEffect(() => {
-    if (
-      profileMode === 'producer' &&
-      producerProfile &&
-      producerIdentity.trim() &&
-      !producerProfileCandidate
-    ) {
-      dispatch(upsertUserProfile(producerProfile));
-    }
-  }, [
-    dispatch,
-    producerIdentity,
-    producerProfile,
-    producerProfileCandidate,
-    profileMode,
-  ]);
   const producerFeaturedTracks = useMemo(() => {
     return [...producerTracks].sort((a, b) => b.likes - a.likes).slice(0, 6);
   }, [producerTracks]);
@@ -290,9 +179,7 @@ export const ProfilePage = () => {
       });
     });
 
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   }, [producerTracks]);
 
   const producerAlbums = useMemo(() => {
@@ -303,51 +190,26 @@ export const ProfilePage = () => {
     return [...new Set(albums)];
   }, [producerTracks]);
 
-  const isCatalogLoading = tracksQuery.isLoading;
-  const isCatalogError = tracksQuery.isError;
+  const followedProducerIds = useMemo(() => {
+    return new Set(subscriptions.map((entry) => entry.profileUserId).filter(Boolean));
+  }, [subscriptions]);
 
-  const resolveFollowKey = (profile: UserProfile | null, tracks: TrackSummary[]) => {
-    return tracks[0]?.producerDisplayName ?? profile?.displayName ?? '';
-  };
+  const publicFollowId = resolveFollowId(publicProfile, publicTracks);
+  const producerFollowId = resolveFollowId(producerProfile, producerTracks);
+  const isFollowingPublic = publicFollowId ? followedProducerIds.has(publicFollowId) : false;
+  const isFollowingProducer = producerFollowId ? followedProducerIds.has(producerFollowId) : false;
 
-  const producerFollowKey = resolveFollowKey(producerProfile, producerTracks);
-  const publicFollowKey = resolveFollowKey(publicProfile, publicTracks);
-
-  const isFollowingProducer = producerFollowKey
-    ? followedProducerKeySet.has(normalizeProducerFollowKey(producerFollowKey))
-    : false;
-
-  const isFollowingPublic = publicFollowKey
-    ? followedProducerKeySet.has(normalizeProducerFollowKey(publicFollowKey))
-    : false;
-
-  const handleToggleFollow = (producerName: string, producerUserId?: string | null) => {
-    const normalizedName = producerName.trim();
-
-    if (!normalizedName) {
+  const handleToggleFollow = (producerId: string | null, isFollowing: boolean) => {
+    if (!producerId || !sessionUser || sessionUser.id === producerId) {
       return;
     }
 
-    const isAlreadyFollowed = followedProducerKeySet.has(normalizeProducerFollowKey(normalizedName));
+    if (isFollowing) {
+      void deleteSubscription({ producerId });
+      return;
+    }
 
-    dispatch(
-      toggleProducerFollow({
-        producerName: normalizedName,
-        profileUserId: producerUserId ?? null,
-        source: 'PROFILE_PAGE',
-      }),
-    );
-
-    dispatch(
-      pushNotification({
-        type: 'FOLLOW',
-        title: isAlreadyFollowed ? 'Подписка отменена' : 'Новая подписка',
-        description: normalizedName,
-        actionPath: `/profile/producer/${encodeURIComponent(normalizedName)}`,
-        actionLabel: 'Открыть профиль',
-        markAsRead: true,
-      }),
-    );
+    void createSubscription({ producerId });
   };
 
   const handleTopUp = async (amount: number) => {
@@ -359,29 +221,13 @@ export const ProfilePage = () => {
       const transaction = await topUp({
         userId: sessionUser.id,
         amount,
-        note: 'Пополнение через mock payment gateway.',
+        note: 'Balance top-up',
       }).unwrap();
 
-      dispatch(changeTokenBalanceBy(amount));
-      dispatch(
-        addTransactions([
-          {
-            id: transaction.id,
-            createdAt: transaction.createdAt,
-            userId: transaction.userId,
-            userDisplayName: sessionUser.displayName,
-            type: 'TOP_UP',
-            direction: transaction.direction,
-            amount: Number(transaction.amount),
-            status: 'COMPLETED',
-            note: transaction.note,
-          },
-        ]),
-      );
-
+      dispatch(changeTokenBalanceBy(Number(transaction.amount)));
       setTopUpStatus(`Баланс пополнен на ${amount} ток.`);
     } catch {
-      setTopUpStatus('Не удалось пополнить баланс на сервере. Повторите попытку.');
+      setTopUpStatus('Не удалось пополнить баланс. Повторите попытку.');
     }
   };
 
@@ -395,7 +241,7 @@ export const ProfilePage = () => {
 
     try {
       await updateProfile({ userId: sessionUser.id, patch }).unwrap();
-      setProfileSaveSuccess('Профиль сохранен. Изменения уже применены в связанных блоках интерфейса.');
+      setProfileSaveSuccess('Профиль сохранен.');
     } catch {
       setProfileSaveError('Не удалось сохранить профиль. Повторите попытку.');
     }
@@ -405,7 +251,7 @@ export const ProfilePage = () => {
     try {
       await requestVerification({ userId }).unwrap();
     } catch {
-      // errors are surfaced by mutation status in sections
+      // Mutation state is rendered by profile sections.
     }
   };
 
@@ -413,7 +259,7 @@ export const ProfilePage = () => {
     try {
       await reviewVerification(payload).unwrap();
     } catch {
-      // errors are surfaced by mutation status in sections
+      // Mutation state is rendered by profile sections.
     }
   };
 
@@ -423,15 +269,14 @@ export const ProfilePage = () => {
     producerProfile?.displayName || producerIdentity || sessionProfile?.displayName || undefined,
   );
 
-  const shouldShowFooterBoundary = profileMode !== 'cabinet';
+  const isCatalogLoading = tracksQuery.isLoading;
+  const isCatalogError = tracksQuery.isError;
 
   return (
     <main className='page profile-page'>
       <header className='page__header'>
         <h1 className='page__title'>{profileModeTitle[profileMode]}</h1>
-        <p className='page__subtitle'>
-          Единый профильный домен: кабинет пользователя, публичный профиль и витрина продюсера.
-        </p>
+        <p className='page__subtitle'>Кабинет, публичная страница и витрина автора.</p>
       </header>
 
       <nav className='profile-mode-tabs' aria-label='Режимы профиля'>
@@ -486,23 +331,25 @@ export const ProfilePage = () => {
       ) : null}
 
       {profileMode === 'public' ? (
-        <PublicProfileSection
-          profile={publicProfile}
-          hasIdentity={Boolean(requestedIdentity)}
-          tracks={publicTracks}
-          isCatalogLoading={isCatalogLoading}
-          isCatalogError={isCatalogError}
-          isFollowing={isFollowingPublic}
-          onToggleFollow={() => {
-            if (publicFollowKey) {
-              handleToggleFollow(publicFollowKey, publicProfile?.userId);
-            }
-          }}
-        />
+        publicProfileQuery.isLoading ? (
+          <LoadingState message='Загружаем публичный профиль...' />
+        ) : (
+          <PublicProfileSection
+            profile={publicProfile}
+            hasIdentity={Boolean(requestedIdentity)}
+            tracks={publicTracks}
+            isCatalogLoading={isCatalogLoading}
+            isCatalogError={isCatalogError}
+            isFollowing={isFollowingPublic}
+            onToggleFollow={() => handleToggleFollow(publicFollowId, isFollowingPublic)}
+          />
+        )
       ) : null}
 
       {profileMode === 'producer' ? (
-        producerProfile ? (
+        producerProfileQuery.isLoading ? (
+          <LoadingState message='Загружаем профиль продюсера...' />
+        ) : producerProfile ? (
           <ProducerProfileSection
             profile={producerProfile}
             producerTracks={producerTracks}
@@ -519,11 +366,7 @@ export const ProfilePage = () => {
             isVerificationBusy={requestVerificationState.isLoading || reviewVerificationState.isLoading}
             isCatalogLoading={isCatalogLoading}
             isCatalogError={isCatalogError}
-            onToggleFollow={() => {
-              if (producerFollowKey) {
-                handleToggleFollow(producerFollowKey, producerProfile?.userId);
-              }
-            }}
+            onToggleFollow={() => handleToggleFollow(producerFollowId, isFollowingProducer)}
             onRequestVerification={() => {
               void handleRequestVerification(producerProfile.userId);
             }}
@@ -534,27 +377,10 @@ export const ProfilePage = () => {
         ) : (
           <EmptyState
             title='Профиль продюсера не найден'
-            description='Укажите identity в URL или откройте свой профиль из кабинета.'
+            description='Укажите существующий идентификатор профиля или откройте свой профиль из кабинета.'
           />
         )
-      ) : null}
-
-      {shouldShowFooterBoundary ? (
-        <p className='page__subtitle profile-footer-note'>
-          <FiMusic aria-hidden='true' />
-          <span>
-            Verification и profile update работают через честную local API boundary до подключения backend endpoints.
-          </span>
-        </p>
       ) : null}
     </main>
   );
 };
-
-
-
-
-
-
-
-

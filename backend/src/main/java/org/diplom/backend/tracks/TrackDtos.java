@@ -20,7 +20,8 @@ public class TrackDtos {
         String lifecycleStatus,
         String createdAt,
         Long likesCount,
-        Long purchasesCount
+        Long purchasesCount,
+        Boolean exclusiveSold
     ) {}
 
     public record Prices(BigDecimal basic, BigDecimal premium, BigDecimal exclusive) {}

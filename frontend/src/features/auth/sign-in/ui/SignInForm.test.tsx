@@ -10,7 +10,6 @@ const beginOAuthLoginMock = vi.fn();
 
 vi.mock('@/shared/config/env', () => ({
   env: {
-    useLocalData: false,
     apiBaseUrl: 'https://api.music.example',
   },
 }));

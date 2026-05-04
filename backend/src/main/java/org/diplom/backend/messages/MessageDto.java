@@ -10,3 +10,11 @@ record WsSendMessageRequest(@NotBlank String recipientId, @NotBlank String conte
 
 record SendMessageRequest(@NotBlank String recipientId, @NotBlank String content) {
 }
+
+record MessageConversationDto(
+    String id,
+    String participantId,
+    String latestMessagePreview,
+    String latestMessageAt
+) {
+}

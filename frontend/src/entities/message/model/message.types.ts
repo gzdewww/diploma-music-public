@@ -23,26 +23,12 @@ export interface ConversationMessage {
   body: string;
   createdAt: string;
   delivery: 'SENT' | 'PENDING' | 'FAILED';
-  source: 'LOCAL_DEMO' | 'REALTIME';
+  source: 'REALTIME';
 }
 
 export interface MessagingState {
   conversations: MessageConversation[];
   messagesByConversationId: Record<string, ConversationMessage[]>;
   activeConversationId: string | null;
-  transportMode: 'LOCAL_DEMO' | 'REALTIME_READY';
-}
-
-export interface EnsureMessagingBootstrapPayload {
-  userId: string;
-  displayName: string;
-  role: AppRole;
-}
-
-export interface SendLocalMessagePayload {
-  conversationId: string;
-  authorId: string;
-  authorDisplayName: string;
-  authorRole: AppRole;
-  body: string;
+  transportMode: 'REALTIME_READY';
 }

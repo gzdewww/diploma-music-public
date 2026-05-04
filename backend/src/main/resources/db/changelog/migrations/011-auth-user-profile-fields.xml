@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="011-auth-user-profile-fields" author="codex">
+        <sql><![CDATA[
+            alter table auth_users add column if not exists bio text;
+            alter table auth_users add column if not exists avatar_url varchar(512);
+            alter table auth_users add column if not exists website_url varchar(512);
+            alter table auth_users add column if not exists instagram_url varchar(512);
+            alter table auth_users add column if not exists youtube_url varchar(512);
+            alter table auth_users add column if not exists soundcloud_url varchar(512);
+            alter table auth_users add column if not exists telegram_url varchar(512);
+            alter table auth_users add column if not exists verification_status varchar(24);
+            alter table auth_users add column if not exists verification_note text;
+
+            update auth_users
+            set verification_status = case when is_verified then 'VERIFIED' else 'UNVERIFIED' end
+            where verification_status is null;
+
+            alter table auth_users alter column verification_status set default 'UNVERIFIED';
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

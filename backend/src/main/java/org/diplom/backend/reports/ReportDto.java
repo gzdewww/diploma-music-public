@@ -12,3 +12,15 @@ record ReportDto(
     String createdAt
 ) {
 }
+
+record ReportCreateRequest(
+    @NotBlank String targetType,
+    @NotBlank String targetId,
+    @NotBlank String reason
+) {
+}
+
+record ReportStatusUpdateRequest(
+    @NotBlank String status
+) {
+}

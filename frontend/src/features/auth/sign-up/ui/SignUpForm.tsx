@@ -57,7 +57,23 @@ export const SignUpForm = () => {
   };
 
   return (
-    <form className='panel grid' onSubmit={handleSubmit(onSubmit)}>
+    <form className='auth-card panel grid' onSubmit={handleSubmit(onSubmit)}>
+      <div className='auth-card__switch row'>
+        <Link className='auth-card__switch-link' to='/login'>
+          Вход
+        </Link>
+        <Link className='auth-card__switch-link is-active' to='/register'>
+          Регистрация
+        </Link>
+      </div>
+
+      <header className='auth-card__header'>
+        <h2 className='auth-card__title'>Регистрация аккаунта</h2>
+        <p className='auth-card__subtitle'>
+          Создайте профиль для публикации, покупки и лицензирования инструменталов.
+        </p>
+      </header>
+
       <Input label='Имя профиля' placeholder='beatmaker_neo' error={formState.errors.displayName?.message} autoComplete='nickname' {...register('displayName')} />
 
       <Input label='Email' placeholder='producer@mail.com' error={formState.errors.email?.message} autoComplete='email' {...register('email')} />

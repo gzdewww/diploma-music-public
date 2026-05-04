@@ -10,6 +10,7 @@ import {
   selectRevenueByProducer,
 } from '@/entities/order/model/order.selectors';
 import { orderSlice } from '@/entities/order/model/order.slice';
+import type { OrderState } from '@/entities/order/model/order.types';
 import { sessionSlice, updateTokenBalance } from '@/entities/session/model/session.slice';
 import type { SessionUser } from '@/entities/session/model/session.types';
 
@@ -23,7 +24,14 @@ const buyerUser: SessionUser = {
   avatarUrl: null,
 };
 
-const makeStore = () =>
+const emptyOrders: OrderState = {
+  purchases: [],
+  licenses: [],
+  transactions: [],
+  payoutRequests: [],
+};
+
+const makeStore = (orders: OrderState = emptyOrders) =>
   configureStore({
     reducer: {
       cart: cartSlice.reducer,
@@ -35,6 +43,7 @@ const makeStore = () =>
         status: 'authenticated' as const,
         user: buyerUser,
       },
+      orders,
     },
   });
 
@@ -60,10 +69,10 @@ describe('checkout/cart/order semantics', () => {
   });
 
   it('marks exclusive sold track via order selector', () => {
-    const store = makeStore();
-
-    store.dispatch(
-      orderSlice.actions.addPurchase({
+    const store = makeStore({
+      ...emptyOrders,
+      purchases: [
+        {
         id: 'ord-1',
         createdAt: '2026-04-04T00:00:00.000Z',
         total: 320,
@@ -78,19 +87,19 @@ describe('checkout/cart/order semantics', () => {
             price: 320,
           },
         ],
-      }),
-    );
+        },
+      ],
+    });
 
     expect(selectHasExclusiveSaleForTrack('trk-exclusive')(asRootState(store.getState()))).toBe(true);
     expect(selectHasExclusiveSaleForTrack('trk-other')(asRootState(store.getState()))).toBe(false);
   });
 
   it('keeps producer revenue and available payout consistent', () => {
-    const store = makeStore();
     const producerName = 'producer.one';
-
-    store.dispatch(
-      orderSlice.actions.addTransactions([
+    const store = makeStore({
+      ...emptyOrders,
+      transactions: [
         {
           id: 'sale-1',
           createdAt: '2026-04-04T00:00:00.000Z',
@@ -126,8 +135,8 @@ describe('checkout/cart/order semantics', () => {
           status: 'PENDING',
           note: 'Pending payout',
         },
-      ]),
-    );
+      ],
+    });
 
     expect(selectRevenueByProducer(producerName)(asRootState(store.getState()))).toBe(300);
     expect(selectAvailablePayoutByProducer(producerName)(asRootState(store.getState()))).toBe(210);

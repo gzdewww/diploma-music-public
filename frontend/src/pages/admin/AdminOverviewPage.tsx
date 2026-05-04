@@ -1,19 +1,10 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import {
-  selectPurchaseCount,
-  selectPurchases,
-  selectTransactions,
-} from '@/entities/order/model/order.selectors';
-import { addTransactions } from '@/entities/order/model/order.slice';
-import {
-  selectModerationActionHistory,
-  selectModerationQueueStats,
-  selectModerationReportsSorted,
-} from '@/entities/moderation/model/moderation.selectors';
+import { useGetReportsQuery } from '@/entities/report/api/reports.api';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { changeTokenBalanceBy } from '@/entities/session/model/session.slice';
-import { selectBlockedUserProfiles } from '@/entities/user/model/userProfile.selectors';
+import { useAdminCreditMutation, useGetTransactionsQuery } from '@/entities/transaction/api/transactions.api';
+import { useGetUsersQuery } from '@/entities/user/api/users.api';
 import { Button } from '@/shared/ui/button/Button';
 import { Input } from '@/shared/ui/input/Input';
 
@@ -28,22 +19,24 @@ const moderationStatusLabel = {
 
 export const AdminOverviewPage = () => {
   const dispatch = useAppDispatch();
-
-  const purchases = useAppSelector(selectPurchases);
-  const purchaseCount = useAppSelector(selectPurchaseCount);
-  const transactions = useAppSelector(selectTransactions);
   const sessionUser = useAppSelector(selectSessionUser);
-  const moderationStats = useAppSelector(selectModerationQueueStats);
-  const moderationReports = useAppSelector(selectModerationReportsSorted);
-  const moderationActions = useAppSelector(selectModerationActionHistory);
-  const blockedProfiles = useAppSelector(selectBlockedUserProfiles);
+  const { data: users = [] } = useGetUsersQuery();
+  const { data: reports = [] } = useGetReportsQuery();
+  const { data: transactions = [] } = useGetTransactionsQuery(sessionUser?.id ?? '', { skip: !sessionUser?.id });
+  const [adminCredit, { isLoading: isGranting }] = useAdminCreditMutation();
 
   const [recipientDisplayName, setRecipientDisplayName] = useState('');
   const [recipientId, setRecipientId] = useState('');
   const [grantAmount, setGrantAmount] = useState<number>(500);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const turnover = purchases.reduce((acc, purchase) => acc + purchase.total, 0);
+  const reportStats = useMemo(() => {
+    return {
+      open: reports.filter((report) => report.status === 'OPEN').length,
+      inReview: reports.filter((report) => report.status === 'IN_REVIEW').length,
+      resolved: reports.filter((report) => report.status === 'RESOLVED').length,
+    };
+  }, [reports]);
 
   const recentGrants = useMemo(() => {
     return transactions
@@ -52,11 +45,17 @@ export const AdminOverviewPage = () => {
       .slice(0, 8);
   }, [transactions]);
 
-  const handleGrant = () => {
+  const handleGrant = async () => {
     const name = recipientDisplayName.trim();
+    const normalizedId = recipientId.trim();
 
     if (!name) {
       setStatusMessage('Укажите имя получателя.');
+      return;
+    }
+
+    if (!normalizedId) {
+      setStatusMessage('Укажите User ID получателя.');
       return;
     }
 
@@ -65,91 +64,71 @@ export const AdminOverviewPage = () => {
       return;
     }
 
-    const normalizedId =
-      recipientId.trim() || `user:${name.toLowerCase().replace(/\s+/g, '-')}`;
+    try {
+      const transaction = await adminCredit({
+        userId: normalizedId,
+        amount: grantAmount,
+        note: `Начисление администратором: ${name}`,
+      }).unwrap();
 
-    const createdAt = new Date().toISOString();
+      if (sessionUser?.id === normalizedId) {
+        dispatch(changeTokenBalanceBy(Number(transaction.amount)));
+      }
 
-    dispatch(
-      addTransactions([
-        {
-          id: `txn-admin-grant-${createdAt}`,
-          createdAt,
-          userId: normalizedId,
-          userDisplayName: name,
-          type: 'ADMIN_GRANT',
-          direction: 'CREDIT',
-          amount: grantAmount,
-          status: 'COMPLETED',
-          note: 'Администратор начислил токены вручную (mock boundary).',
-        },
-      ]),
-    );
-
-    const isSessionRecipient =
-      sessionUser &&
-      (sessionUser.id === normalizedId ||
-        sessionUser.displayName.toLowerCase() === name.toLowerCase());
-
-    if (isSessionRecipient) {
-      dispatch(changeTokenBalanceBy(grantAmount));
+      setStatusMessage(`Начислено ${grantAmount} ток. пользователю ${name}.`);
+    } catch {
+      setStatusMessage('Не удалось начислить токены.');
     }
-
-    setStatusMessage(
-      `Начислено ${grantAmount} ток. пользователю ${name}.`,
-    );
   };
 
   return (
     <main className='page'>
       <header className='page__header'>
         <h1 className='page__title page__title--dense'>Админ-обзор</h1>
-        <p className='page__subtitle'>Операционный центр: финансы, модерация и audit-friendly история действий.</p>
+        <p className='page__subtitle'>Операционный центр: пользователи, репорты и начисления.</p>
       </header>
 
       <section className='studio-stats'>
         <article className='panel studio-stat-card'>
-          <strong>{purchaseCount}</strong>
-          <span>Покупки</span>
+          <strong>{users.length}</strong>
+          <span>Пользователи</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong>{turnover} ток.</strong>
-          <span>Оборот платформы</span>
+          <strong>{reports.length}</strong>
+          <span>Репорты</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong>{moderationStats.open}</strong>
+          <strong>{reportStats.open}</strong>
           <span>Новые репорты</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong>{moderationStats.inReview}</strong>
+          <strong>{reportStats.inReview}</strong>
           <span>Репорты в работе</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong>{blockedProfiles.length}</strong>
-          <span>Ограниченные профили</span>
+          <strong>{reportStats.resolved}</strong>
+          <span>Решенные репорты</span>
         </article>
         <article className='panel studio-stat-card'>
-          <strong>{moderationActions.length}</strong>
-          <span>Модерационные действия</span>
+          <strong>{transactions.length}</strong>
+          <span>Мои начисления</span>
         </article>
       </section>
 
       <section className='panel grid'>
         <h2 className='page-section__title'>Начисление токенов</h2>
-        <p className='page__subtitle'>
-          Mock boundary: операция пишет transaction record. Баланс обновляется автоматически только для активной сессии получателя.
-        </p>
+        <p className='page__subtitle'>Укажите получателя и сумму начисления.</p>
 
         <Input
-          label='Display name получателя'
-          placeholder='Например: guest.session'
+          label='Имя получателя'
+          placeholder='Имя из списка пользователей'
           value={recipientDisplayName}
           onChange={(event) => setRecipientDisplayName(event.target.value)}
         />
 
         <Input
-          label='User ID (опционально)'
-          placeholder='Если пусто, будет сгенерирован из имени'
+          label='User ID'
+          placeholder='UUID пользователя'
           value={recipientId}
           onChange={(event) => setRecipientId(event.target.value)}
         />
@@ -168,8 +147,8 @@ export const AdminOverviewPage = () => {
         </div>
 
         <div className='row'>
-          <Button type='button' onClick={handleGrant}>
-            Начислить токены
+          <Button type='button' disabled={isGranting} onClick={() => void handleGrant()}>
+            {isGranting ? 'Начисляем...' : 'Начислить токены'}
           </Button>
         </div>
 
@@ -179,19 +158,19 @@ export const AdminOverviewPage = () => {
       <section className='panel grid'>
         <h2 className='page-section__title'>Репорты под контролем</h2>
 
-        {moderationReports.length === 0 ? (
+        {reports.length === 0 ? (
           <p className='page__subtitle'>Репортов пока нет.</p>
         ) : (
-          moderationReports.slice(0, 10).map((report) => (
+          reports.slice(0, 10).map((report) => (
             <article key={report.id} className='row row--between'>
               <div>
-                <strong>{report.targetLabel}</strong>
+                <strong>{report.targetType} · {report.targetId}</strong>
                 <div className='page__subtitle'>
-                  {report.reason} • {moderationStatusLabel[report.status]}
+                  {report.reason} · {moderationStatusLabel[report.status]}
                 </div>
               </div>
               <small className='page__subtitle'>
-                {new Date(report.updatedAt).toLocaleString('ru-RU')}
+                {new Date(report.createdAt).toLocaleString('ru-RU')}
               </small>
             </article>
           ))
@@ -199,28 +178,7 @@ export const AdminOverviewPage = () => {
       </section>
 
       <section className='panel grid'>
-        <h2 className='page-section__title'>История модерационных действий</h2>
-
-        {moderationActions.length === 0 ? (
-          <p className='page__subtitle'>Действий пока нет.</p>
-        ) : (
-          moderationActions.slice(0, 14).map((action) => (
-            <article key={action.id} className='row row--between'>
-              <div>
-                <strong>{action.actionType}</strong>
-                <div className='page__subtitle'>{action.targetLabel}</div>
-                <small className='page__subtitle'>{action.note}</small>
-              </div>
-              <small className='page__subtitle'>
-                {new Date(action.createdAt).toLocaleString('ru-RU')} • {action.actorDisplayName}
-              </small>
-            </article>
-          ))
-        )}
-      </section>
-
-      <section className='panel grid'>
-        <h2 className='page-section__title'>Последние начисления</h2>
+        <h2 className='page-section__title'>Последние начисления текущего администратора</h2>
 
         {recentGrants.length === 0 ? (
           <p className='page__subtitle'>Начислений пока нет.</p>

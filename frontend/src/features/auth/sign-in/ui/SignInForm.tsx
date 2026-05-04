@@ -3,13 +3,12 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { useAppDispatch } from '@/app/providers/store/hooks';
 import { getRoleDestination } from '@/app/providers/router/roleDestinations';
 import {
   useLazyBeginOAuthLoginQuery,
   useLocalLoginMutation,
+  useRegisterMutation,
 } from '@/entities/session/api/session.api';
-import { setSession } from '@/entities/session/model/session.slice';
 import type { AppRole } from '@/entities/session/model/session.types';
 import { getTypedErrorMessage } from '@/shared/api/error';
 import { env } from '@/shared/config/env';
@@ -48,33 +47,17 @@ interface SignInFormProps {
   mode: AuthMode;
 }
 
-const createSessionPayload = (payload: { email: string; displayName: string; role: AppRole }) => ({
-  id: payload.email.toLowerCase(),
-  displayName: payload.displayName,
-  email: payload.email,
-  role: payload.role,
-  isVerified: payload.role === 'PRODUCER',
-  tokenBalance: payload.role === 'BUYER' ? 300 : 250,
-  avatarUrl: null,
-});
-
-const demoRoleOptions: Array<{ role: AppRole; label: string; email: string; displayName: string }> = [
-  { role: 'BUYER', label: 'Demo: Покупатель', email: 'buyer.demo@local.test', displayName: 'buyer.demo' },
-  { role: 'MODERATOR', label: 'Demo: Модератор', email: 'moderator.demo@local.test', displayName: 'moderator.demo' },
-  { role: 'ADMIN', label: 'Demo: Админ', email: 'admin.demo@local.test', displayName: 'admin.demo' },
-];
-
 const isRegisterForm = (values: FormValues): values is RegisterFormValues => 'confirmPassword' in values;
 
-const resolveAuthError = (error: unknown) => getTypedErrorMessage(error, 'Не удалось завершить вход. Попробуйте ещё раз.');
+const resolveAuthError = (error: unknown) =>
+  getTypedErrorMessage(error, 'Не удалось завершить вход. Попробуйте еще раз.');
 
 export const SignInForm = ({ mode }: SignInFormProps) => {
-  const isMockMode = env.useLocalData && import.meta.env.DEV;
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
   const [localLogin, { isLoading: isLocalLoginLoading }] = useLocalLoginMutation();
+  const [registerUser, { isLoading: isRegisterLoading }] = useRegisterMutation();
   const [requestOAuth, { isFetching: isOauthLoading }] = useLazyBeginOAuthLoginQuery();
 
   const isRegisterMode = mode === 'register';
@@ -96,35 +79,27 @@ export const SignInForm = ({ mode }: SignInFormProps) => {
   const onSubmit = async (values: FormValues) => {
     setFormError(null);
 
-    if (isRegisterMode) {
-      if (!isRegisterForm(values)) {
-        return;
+    try {
+      if (isRegisterMode) {
+        if (!isRegisterForm(values)) {
+          return;
+        }
+
+        await registerUser({
+          email: values.email,
+          password: values.password,
+          displayName: values.displayName,
+        }).unwrap();
       }
 
-      const role: AppRole = 'PRODUCER';
-      dispatch(setSession(createSessionPayload({ email: values.email, displayName: values.displayName, role })));
-      proceedToRoleDestination(role);
-      return;
-    }
-
-    if (isMockMode) {
-      const role: AppRole = 'PRODUCER';
-      dispatch(setSession(createSessionPayload({ email: values.email, displayName: values.email.split('@')[0], role })));
-      proceedToRoleDestination(role);
-      return;
-    }
-
-    try {
-      const session = await localLogin(values as SignInFormValues).unwrap();
+      const session = await localLogin({
+        email: values.email,
+        password: values.password,
+      }).unwrap();
       proceedToRoleDestination(session.role);
     } catch (error) {
       setFormError(resolveAuthError(error));
     }
-  };
-
-  const handleDemoRoleSignIn = (role: AppRole, email: string, displayName: string) => {
-    dispatch(setSession(createSessionPayload({ email, displayName, role })));
-    proceedToRoleDestination(role);
   };
 
   const handleOAuthClick = async (provider: 'google' | 'vk') => {
@@ -139,11 +114,10 @@ export const SignInForm = ({ mode }: SignInFormProps) => {
     }
   };
 
-
   const registerErrors = formState.errors as Partial<Record<keyof RegisterFormValues, { message?: string }>>;
 
-  const isBusy = formState.isSubmitting || isLocalLoginLoading || isOauthLoading;
-  const progressText = 'Пожалуйста, подождите…';
+  const isBusy = formState.isSubmitting || isLocalLoginLoading || isRegisterLoading || isOauthLoading;
+  const progressText = 'Пожалуйста, подождите...';
 
   return (
     <div className='auth-card panel grid'>
@@ -156,9 +130,18 @@ export const SignInForm = ({ mode }: SignInFormProps) => {
         </Link>
       </div>
 
+      <header className='auth-card__header'>
+        <h2 className='auth-card__title'>{isRegisterMode ? 'Создайте аккаунт' : 'Вход в аккаунт'}</h2>
+        <p className='auth-card__subtitle'>
+          {isRegisterMode
+            ? 'Заполните данные профиля, чтобы перейти к кабинету продюсера.'
+            : 'Продолжите работу с каталогом, заказами и студийным кабинетом.'}
+        </p>
+      </header>
+
       {formError ? <div className='form-error-banner'>{formError}</div> : null}
 
-      <form className='grid' onSubmit={handleSubmit(onSubmit)}>
+      <form className='auth-card__body grid' onSubmit={handleSubmit(onSubmit)}>
         {isRegisterMode ? (
           <Input
             label='Имя'
@@ -208,40 +191,21 @@ export const SignInForm = ({ mode }: SignInFormProps) => {
         </Button>
 
         <p className='page__subtitle'>
-          Нет аккаунта? <Link to='/register'>Зарегистрироваться</Link>
+          {isRegisterMode ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
+          <Link to={isRegisterMode ? '/login' : '/register'}>
+            {isRegisterMode ? 'Войти' : 'Зарегистрироваться'}
+          </Link>
         </p>
 
-        {!isMockMode ? (
-          <div className='row'>
-            <Button type='button' variant='ghost' onClick={() => handleOAuthClick('google')} disabled={isOauthLoading}>
-              Войти через Google
-            </Button>
-            <Button type='button' variant='ghost' onClick={() => handleOAuthClick('vk')} disabled={isBusy}>
-              {isBusy ? progressText : 'Войти через VK'}
-            </Button>
-          </div>
-        ) : null}
+        <div className='auth-card__oauth-row row'>
+          <Button type='button' variant='ghost' onClick={() => void handleOAuthClick('google')} disabled={isOauthLoading}>
+            Войти через Google
+          </Button>
+          <Button type='button' variant='ghost' onClick={() => void handleOAuthClick('vk')} disabled={isBusy}>
+            {isBusy ? progressText : 'Войти через VK'}
+          </Button>
+        </div>
       </form>
-
-      {isMockMode ? (
-        <details className='auth-demo panel'>
-          <summary>Demo access</summary>
-          <p className='page__subtitle'>Только для локальной проверки ролей staff.</p>
-          <div className='row'>
-            {demoRoleOptions.map((option) => (
-              <Button
-                key={option.role}
-                type='button'
-                variant='ghost'
-                disabled={isBusy}
-                onClick={() => handleDemoRoleSignIn(option.role, option.email, option.displayName)}
-              >
-                {isBusy ? progressText : option.label}
-              </Button>
-            ))}
-          </div>
-        </details>
-      ) : null}
     </div>
   );
 };

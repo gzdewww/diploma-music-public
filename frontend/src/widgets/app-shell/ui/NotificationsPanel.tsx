@@ -8,7 +8,6 @@ import {
   useMarkNotificationReadMutation,
 } from '@/entities/notification/api/notifications.api';
 import {
-  selectNotificationTransportMode,
   selectNotificationsSorted,
   selectUnreadNotificationCount,
 } from '@/entities/notification/model/notification.selectors';
@@ -30,7 +29,6 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
   const sessionUser = useAppSelector(selectSessionUser);
   const notifications = useAppSelector(selectNotificationsSorted);
   const unreadCount = useAppSelector(selectUnreadNotificationCount);
-  const transportMode = useAppSelector(selectNotificationTransportMode);
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
 
   const { data: serverNotifications } = useGetNotificationsQuery(sessionUser?.id ?? '', {
@@ -94,12 +92,6 @@ export const NotificationsPanel = ({ isOpen, onClose }: NotificationsPanelProps)
             </span>
           </button>
         </div>
-
-        <p className='page__subtitle'>
-          {transportMode === 'WEBSOCKET_CONNECTED'
-            ? 'Уведомления синхронизируются через websocket.'
-            : 'Websocket отключен. Показываются сохраненные серверные уведомления.'}
-        </p>
 
         <div className='notifications-panel__list'>
           {visibleItems.length === 0 ? (

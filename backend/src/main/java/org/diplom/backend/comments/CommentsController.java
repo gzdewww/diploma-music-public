@@ -2,6 +2,8 @@ package org.diplom.backend.comments;
 
 import jakarta.validation.Valid;
 import java.util.List;
+import org.diplom.backend.auth.CurrentSessionPrincipal;
+import org.diplom.backend.auth.SessionPrincipal;
 import org.diplom.backend.common.ApiResponse;
 import org.diplom.backend.security.AllowedRoles;
 import org.diplom.backend.security.AppRole;
@@ -30,7 +32,19 @@ class CommentsController {
 
     @PostMapping
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN})
-    ApiResponse<CommentDto> create(@Valid @RequestBody CommentDto dto) {
-        return new ApiResponse<>(service.create(dto));
+    ApiResponse<CommentDto> create(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @Valid @RequestBody CommentCreateRequest request
+    ) {
+        CommentDto trustedDto = new CommentDto(
+            null,
+            request.trackId(),
+            request.parentId(),
+            principal.getId().toString(),
+            principal.getRole().name(),
+            request.content(),
+            null
+        );
+        return new ApiResponse<>(service.create(trustedDto));
     }
 }

@@ -84,6 +84,111 @@
   color: color-mix(in srgb, var(--color-text-secondary) 82%, transparent);
 }
 
+.field--file {
+  min-inline-size: 0;
+}
+
+.file-input {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 3.375rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-md);
+  border: 0.0625rem solid var(--solid-border);
+  background:
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.08), transparent 48%);
+  color: var(--color-text-primary);
+  box-shadow:
+    0 0.4rem 0.9rem -0.85rem rgb(0 0 0 / 0.42),
+    inset 0 0.0625rem 0 rgb(255 255 255 / 0.04);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color var(--motion-fast) var(--easing-standard),
+    box-shadow var(--motion-fast) var(--easing-standard),
+    background var(--motion-fast) var(--easing-standard);
+}
+
+.file-input__native {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-input__action,
+.file-input__meta {
+  min-inline-size: 0;
+  pointer-events: none;
+}
+
+.file-input__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.375rem;
+  padding-inline: 0.95rem;
+  border-radius: 0.75rem;
+  border: 0.0625rem solid color-mix(in srgb, rgb(var(--dynamic-border-rgb)) 62%, var(--color-border-soft));
+  background:
+    linear-gradient(180deg, rgb(var(--dynamic-interactive-hover-rgb) / 0.44), rgb(var(--dynamic-interactive-rgb) / 0.3)),
+    color-mix(in srgb, var(--color-surface-soft) 90%, black 10%);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow:
+    0 0.45rem 0.9rem -0.72rem rgb(0 0 0 / 0.52),
+    inset 0 0.0625rem 0 rgb(255 255 255 / 0.06);
+}
+
+.file-input__meta {
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-input[data-empty='true'] .file-input__meta {
+  color: color-mix(in srgb, var(--color-text-secondary) 82%, transparent);
+}
+
+.file-input:hover {
+  border-color: var(--solid-border-soft);
+  background:
+    linear-gradient(180deg, var(--solid-fill-top), var(--solid-fill-bottom)),
+    radial-gradient(112% 120% at 96% 0%, rgb(var(--dynamic-rgb) / 0.12), transparent 50%);
+}
+
+.field--file:has(.file-input__native:focus-visible) .file-input {
+  border-color: color-mix(in srgb, rgb(var(--dynamic-strong-rgb, var(--dynamic-soft-rgb))) 68%, var(--color-border-soft));
+  box-shadow:
+    0 0 0 0.1875rem rgb(var(--dynamic-focus-rgb) / 0.32),
+    0 0.7rem 1.4rem -1.1rem rgb(var(--dynamic-glow-rgb) / 0.4);
+}
+
+.field--file:has(.file-input__native:disabled) .file-input {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.field--file:has(.file-input__native:disabled) .file-input__native {
+  cursor: not-allowed;
+}
+
+.field:has(.field__error) .file-input {
+  border-color: color-mix(in srgb, var(--color-danger) 68%, var(--color-border-soft));
+}
+
 .input[type='file'] {
   padding-inline-start: 0.35rem;
   cursor: pointer;
@@ -436,6 +541,5 @@
   gap: 0.5rem;
   padding-inline: var(--space-3);
 }
-
 
 

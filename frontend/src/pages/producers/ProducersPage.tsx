@@ -1,17 +1,16 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { IoPeople as FiUsers } from 'react-icons/io5';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { pushNotification } from '@/entities/notification/model/notification.slice';
-import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
-import { selectFollowedProducerNames } from '@/entities/subscription/model/subscription.selectors';
-import { toggleProducerFollow } from '@/entities/subscription/model/subscription.slice';
-import { normalizeProducerFollowKey } from '@/entities/subscription/model/subscription.types';
-import { selectAllUserProfiles } from '@/entities/user/model/userProfile.selectors';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import {
-  findProfileByIdentity,
-  verificationStatusLabel,
-} from '@/entities/user/model/userProfile.utils';
+  useCreateSubscriptionMutation,
+  useDeleteSubscriptionMutation,
+  useGetSubscriptionsQuery,
+} from '@/entities/subscription/api/subscriptions.api';
+import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
+import { selectAllUserProfiles } from '@/entities/user/model/userProfile.selectors';
+import { findProfileByIdentity, verificationStatusLabel } from '@/entities/user/model/userProfile.utils';
+import { useAppSelector } from '@/app/providers/store/hooks';
 import { getProducerCatalogPath, getProducerPath } from '@/shared/lib/marketplaceLinks';
 import { Button } from '@/shared/ui/button/Button';
 import { Input } from '@/shared/ui/input/Input';
@@ -23,10 +22,15 @@ import { LoadingState } from '@/shared/ui/states/LoadingState';
 export const ProducersPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
-  const dispatch = useAppDispatch();
-  const followedProducerNames = useAppSelector(selectFollowedProducerNames);
+  const sessionUser = useAppSelector(selectSessionUser);
   const allProfiles = useAppSelector(selectAllUserProfiles);
   const tracksQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 100, sort: 'popular' });
+  const { data: subscriptions = [] } = useGetSubscriptionsQuery(
+    { targetBuyerId: sessionUser?.id ?? '' },
+    { skip: !sessionUser },
+  );
+  const [createSubscription, createSubscriptionState] = useCreateSubscriptionMutation();
+  const [deleteSubscription, deleteSubscriptionState] = useDeleteSubscriptionMutation();
 
   useEffect(() => {
     const next = new URLSearchParams();
@@ -40,19 +44,21 @@ export const ProducersPage = () => {
     }
   }, [query, searchParams, setSearchParams]);
 
-  const followedKeySet = useMemo(() => {
-    return new Set(followedProducerNames.map((name) => normalizeProducerFollowKey(name)));
-  }, [followedProducerNames]);
+  const subscribedProducerIds = useMemo(() => {
+    return new Set(subscriptions.map((subscription) => subscription.profileUserId).filter(Boolean));
+  }, [subscriptions]);
 
   const profilesById = useMemo(() => {
     return Object.fromEntries(allProfiles.map((profile) => [profile.userId, profile]));
   }, [allProfiles]);
 
   const producers = useMemo(() => {
-    const map = new Map<string, { name: string; tracks: number; likes: number; minPrice: number }>();
+    const map = new Map<string, { id: string | null; name: string; tracks: number; likes: number; minPrice: number }>();
 
     (tracksQuery.data?.items ?? []).forEach((track) => {
-      const current = map.get(track.producerDisplayName) ?? {
+      const key = track.producerId ?? track.producerDisplayName;
+      const current = map.get(key) ?? {
+        id: track.producerId ?? null,
         name: track.producerDisplayName,
         tracks: 0,
         likes: 0,
@@ -62,21 +68,21 @@ export const ProducersPage = () => {
       current.tracks += 1;
       current.likes += track.likes;
       current.minPrice = Math.min(current.minPrice, track.prices.basic);
-      map.set(track.producerDisplayName, current);
+      map.set(key, current);
     });
 
     return Array.from(map.values())
       .filter((producer) => producer.name.toLowerCase().includes(query.trim().toLowerCase()))
       .sort((a, b) => b.likes - a.likes)
-      .map((producer) => {
-        const profile = findProfileByIdentity(profilesById, producer.name);
-
-        return {
-          ...producer,
-          profile,
-        };
-      });
+      .map((producer) => ({
+        ...producer,
+        profile: producer.id
+          ? profilesById[producer.id] ?? findProfileByIdentity(profilesById, producer.name)
+          : findProfileByIdentity(profilesById, producer.name),
+      }));
   }, [profilesById, query, tracksQuery.data?.items]);
+
+  const isSubscriptionBusy = createSubscriptionState.isLoading || deleteSubscriptionState.isLoading;
 
   return (
     <main className='page'>
@@ -104,17 +110,18 @@ export const ProducersPage = () => {
       {producers.length > 0 ? (
         <section className='producer-grid'>
           {producers.map((producer) => {
-            const producerKey = normalizeProducerFollowKey(producer.name);
-            const isFollowed = followedKeySet.has(producerKey);
+            const displayName = producer.profile?.displayName ?? producer.name;
+            const producerId = producer.profile?.userId ?? producer.id;
+            const isFollowed = producerId ? subscribedProducerIds.has(producerId) : false;
 
             return (
-              <article key={producer.name} className='panel producer-card'>
+              <article key={producerId ?? producer.name} className='panel producer-card'>
                 <div className='producer-card__head row'>
                   {producer.profile ? (
                     <UserAvatar
                       size='md'
                       className='producer-card__avatar'
-                      displayName={producer.profile.displayName}
+                      displayName={displayName}
                       avatarUrl={producer.profile.avatarUrl}
                     />
                   ) : (
@@ -124,7 +131,7 @@ export const ProducersPage = () => {
                   )}
 
                   <div>
-                    <strong>{producer.profile?.displayName ?? producer.name}</strong>
+                    <strong>{displayName}</strong>
                     <div className='page__subtitle'>{producer.tracks} треков в каталоге</div>
                     {producer.profile ? (
                       <span className='track-meta-pill'>
@@ -134,9 +141,7 @@ export const ProducersPage = () => {
                   </div>
                 </div>
 
-                {producer.profile?.bio ? (
-                  <p className='page__subtitle'>{producer.profile.bio}</p>
-                ) : null}
+                {producer.profile?.bio ? <p className='page__subtitle'>{producer.profile.bio}</p> : null}
 
                 <div className='producer-card__stats'>
                   <span className='track-meta-pill'>Лайки: {producer.likes}</span>
@@ -147,37 +152,28 @@ export const ProducersPage = () => {
                   <Button
                     type='button'
                     variant={isFollowed ? 'secondary' : 'ghost'}
+                    disabled={!sessionUser || !producerId || sessionUser.id === producerId || isSubscriptionBusy}
                     onClick={() => {
-                      dispatch(
-                        toggleProducerFollow({
-                          producerName: producer.profile?.displayName ?? producer.name,
-                          profileUserId: producer.profile?.userId ?? null,
-                          source: 'PRODUCERS_PAGE',
-                        }),
-                      );
-
-                      dispatch(
-                        pushNotification({
-                          type: 'FOLLOW',
-                          title: isFollowed ? 'Подписка отменена' : 'Новая подписка',
-                          description: producer.profile?.displayName ?? producer.name,
-                          actionPath: getProducerPath(producer.profile?.displayName ?? producer.name),
-                          actionLabel: 'Открыть профиль',
-                          markAsRead: true,
-                        }),
-                      );
+                      if (!producerId) {
+                        return;
+                      }
+                      if (isFollowed) {
+                        void deleteSubscription({ producerId });
+                        return;
+                      }
+                      void createSubscription({ producerId });
                     }}
                   >
                     {isFollowed ? 'Вы подписаны' : 'Подписаться'}
                   </Button>
 
-                  <Link className='button button--ghost' to={getProducerPath(producer.name)}>
+                  <Link className='button button--ghost' to={getProducerPath(displayName)}>
                     <span className='button__content'>
                       <span className='button__label'>Профиль</span>
                     </span>
                   </Link>
 
-                  <Link className='button button--ghost' to={getProducerCatalogPath(producer.name)}>
+                  <Link className='button button--ghost' to={getProducerCatalogPath(displayName)}>
                     <span className='button__content'>
                       <span className='button__label'>Смотреть треки</span>
                     </span>

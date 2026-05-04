@@ -8,14 +8,11 @@ RUN npm ci
 
 COPY . .
 ARG VITE_API_URL=/api
-ARG VITE_USE_LOCAL_DATA=false
 ENV VITE_API_URL=$VITE_API_URL
-ENV VITE_USE_LOCAL_DATA=$VITE_USE_LOCAL_DATA
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
 ENV FRONTEND_API_URL=/api
-ENV FRONTEND_USE_LOCAL_DATA=false
 ENV BACKEND_UPSTREAM=http://backend:8080/
 
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template

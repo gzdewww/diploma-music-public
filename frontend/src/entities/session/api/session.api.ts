@@ -1,6 +1,5 @@
 import { baseApi } from '@/shared/api/baseApi';
 import { toQueryError } from '@/shared/api/error';
-import { env } from '@/shared/config/env';
 import { clearSession, setSession, startSessionBootstrap } from '@/entities/session/model/session.slice';
 import type { SessionUser } from '@/entities/session/model/session.types';
 
@@ -32,11 +31,6 @@ export const sessionApi = baseApi.injectEndpoints({
     fetchSession: builder.query<SessionUser | null, void>({
       async queryFn(_arg, api, _extra, fetchWithBQ) {
         api.dispatch(startSessionBootstrap());
-
-        if (env.useLocalData && import.meta.env.DEV) {
-          api.dispatch(clearSession());
-          return { data: null };
-        }
 
         const result = await fetchWithBQ({ url: '/api/auth/session', credentials: 'include' });
         if (result.error) {

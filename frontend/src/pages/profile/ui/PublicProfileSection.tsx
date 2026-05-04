@@ -38,13 +38,8 @@ export const PublicProfileSection = ({
     return (
       <section className='panel profile-block'>
         <p className='page__subtitle'>
-          Укажите идентификатор профиля в URL: <code>/profile/public/:profileId</code>. Для локальной проверки доступен пример профиля.
+          Укажите идентификатор существующего профиля в URL: <code>/profile/public/:profileId</code>.
         </p>
-        <Link className='button button--ghost' to='/profile/public/gzdeww'>
-          <span className='button__content'>
-            <span className='button__label'>Открыть пример профиля</span>
-          </span>
-        </Link>
       </section>
     );
   }

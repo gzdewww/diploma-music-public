@@ -1,9 +1,8 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { IoFlagSharp } from 'react-icons/io5';
-import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
-import { createModerationReport } from '@/entities/moderation/model/moderation.slice';
+import { useAppSelector } from '@/app/providers/store/hooks';
 import type { ModerationTargetType } from '@/entities/moderation/model/moderation.types';
-import { pushNotification } from '@/entities/notification/model/notification.slice';
+import { useCreateReportMutation } from '@/entities/report/api/reports.api';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
 import { Button } from '@/shared/ui/button/Button';
 import { Modal } from '@/shared/ui/modal/Modal';
@@ -33,11 +32,6 @@ const REASON_OPTIONS: Record<ModerationTargetType, Array<{ value: string; label:
   ],
 };
 
-const wait = (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
 interface ReportIssueButtonProps {
   targetType: ModerationTargetType;
   targetId: string;
@@ -55,13 +49,12 @@ export const ReportIssueButton = ({
   buttonVariant = 'ghost',
   className,
 }: ReportIssueButtonProps) => {
-  const dispatch = useAppDispatch();
   const sessionUser = useAppSelector(selectSessionUser);
+  const [createReport, { isLoading: isSubmitting }] = useCreateReportMutation();
 
   const [isOpen, setIsOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState(REASON_OPTIONS[targetType][0]?.value ?? '');
   const [comment, setComment] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -79,41 +72,20 @@ export const ReportIssueButton = ({
     }
 
     setError(null);
-    setIsSubmitting(true);
 
     try {
-      await wait(220);
-      dispatch(
-        createModerationReport({
-          targetType,
-          targetId,
-          targetLabel,
-          reason: selectedReason,
-          comment,
-          reporterUserId: sessionUser.id,
-          reporterDisplayName: sessionUser.displayName,
-        }),
-      );
-
-      dispatch(
-        pushNotification({
-          type: 'REPORT',
-          title: 'Репорт отправлен',
-          description: `Объект: ${targetLabel}`,
-          actionPath: '/moderation',
-          actionLabel: 'Открыть модерацию',
-          relatedEntityId: targetId,
-          markAsRead: true,
-        }),
-      );
+      const reason = comment.trim() ? `${selectedReason}: ${comment.trim()}` : selectedReason;
+      await createReport({
+        targetType,
+        targetId,
+        reason,
+      }).unwrap();
 
       setSuccessMessage('Репорт отправлен в очередь модерации.');
       setComment('');
       setIsOpen(false);
     } catch {
       setError('Не удалось отправить репорт. Повторите попытку.');
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -196,12 +168,6 @@ export const ReportIssueButton = ({
               Отмена
             </Button>
           </div>
-
-          {!sessionUser ? (
-            <small className='page__subtitle'>
-              Для отправки репорта войдите в аккаунт.
-            </small>
-          ) : null}
         </section>
       </Modal>
     </>

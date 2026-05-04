@@ -159,7 +159,8 @@ public class TracksService {
             entity.getLifecycleStatus(),
             entity.getCreatedAt().toString(),
             metrics.likesCount(),
-            metrics.purchasesCount()
+            metrics.purchasesCount(),
+            metrics.exclusiveSold()
         );
     }
 
@@ -329,21 +330,25 @@ public class TracksService {
                 String trackId = rs.getString("trackId");
                 long likesCount = rs.getLong("likesCount");
                 TrackPopularityMetrics existing = metrics.getOrDefault(trackId, TrackPopularityMetrics.EMPTY);
-                metrics.put(trackId, new TrackPopularityMetrics(existing.purchasesCount(), likesCount));
+                metrics.put(trackId, new TrackPopularityMetrics(existing.purchasesCount(), likesCount, existing.exclusiveSold()));
             }
         );
 
         jdbcTemplate.query(
             """
-            select l.track_id as trackId, cast(count(*) as bigint) as purchasesCount
+            select
+              l.track_id as trackId,
+              cast(count(*) as bigint) as purchasesCount,
+              cast(sum(case when upper(l.license_type) = 'EXCLUSIVE' then 1 else 0 end) as bigint) as exclusiveCount
             from licenses l
             group by l.track_id
             """,
             rs -> {
                 String trackId = rs.getString("trackId");
                 long purchasesCount = rs.getLong("purchasesCount");
+                long exclusiveCount = rs.getLong("exclusiveCount");
                 TrackPopularityMetrics existing = metrics.getOrDefault(trackId, TrackPopularityMetrics.EMPTY);
-                metrics.put(trackId, new TrackPopularityMetrics(purchasesCount, existing.likesCount()));
+                metrics.put(trackId, new TrackPopularityMetrics(purchasesCount, existing.likesCount(), exclusiveCount > 0));
             }
         );
 
@@ -354,7 +359,7 @@ public class TracksService {
         return popularityMetricsByTrackId.getOrDefault(trackId, TrackPopularityMetrics.EMPTY);
     }
 
-    private record TrackPopularityMetrics(long purchasesCount, long likesCount) {
-        private static final TrackPopularityMetrics EMPTY = new TrackPopularityMetrics(0L, 0L);
+    private record TrackPopularityMetrics(long purchasesCount, long likesCount, boolean exclusiveSold) {
+        private static final TrackPopularityMetrics EMPTY = new TrackPopularityMetrics(0L, 0L, false);
     }
 }

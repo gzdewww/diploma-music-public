@@ -4,21 +4,13 @@ import { useAppDispatch, useAppSelector } from '@/app/providers/store/hooks';
 import { clearCart } from '@/entities/cart/model/cart.slice';
 import { selectCartItems, selectCartTotal } from '@/entities/cart/model/cart.selectors';
 import { useLazyGetLicensesQuery } from '@/entities/license/api/licenses.api';
-import { pushNotification } from '@/entities/notification/model/notification.slice';
 import { useCheckoutMutation } from '@/entities/order/api/orders.api';
-import { buildProducerLedgerId } from '@/entities/order/model/orderIdentity';
-import { selectPurchases } from '@/entities/order/model/order.selectors';
-import { addLicenseRecords, addPurchase, addTransactions } from '@/entities/order/model/order.slice';
 import type { LicenseRecord } from '@/entities/order/model/order.types';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
-import { updateTokenBalance } from '@/entities/session/model/session.slice';
-import { env } from '@/shared/config/env';
 import { Button } from '@/shared/ui/button/Button';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
 import { PurchasedContentAccess } from '@/widgets/order-access/ui/PurchasedContentAccess';
 import { licenseComparisonOptions } from '@/widgets/track-product/model/licenseComparison';
-
-const PLATFORM_COMMISSION_RATE = 0.15;
 
 export const CheckoutPage = () => {
   const [isSuccess, setIsSuccess] = useState(false);
@@ -31,39 +23,19 @@ export const CheckoutPage = () => {
   const user = useAppSelector(selectSessionUser);
   const items = useAppSelector(selectCartItems);
   const total = useAppSelector(selectCartTotal);
-  const purchases = useAppSelector(selectPurchases);
   const [checkout] = useCheckoutMutation();
   const [loadLicenses] = useLazyGetLicensesQuery();
 
   const hasEnoughTokens = (user?.tokenBalance ?? 0) >= total;
-  const exclusiveSoldTrackIds = useMemo(() => {
-    const ids = new Set<string>();
-
-    purchases.forEach((purchase) => {
-      purchase.items.forEach((item) => {
-        if (item.license === 'EXCLUSIVE') {
-          ids.add(item.trackId);
-        }
-      });
-    });
-
-    return ids;
-  }, [purchases]);
-
-  const exclusiveConflicts = useMemo(
-    () => items.filter((item) => exclusiveSoldTrackIds.has(item.trackId)),
-    [exclusiveSoldTrackIds, items],
-  );
-  const hasExclusiveConflict = exclusiveConflicts.length > 0;
 
   const canCheckout = useMemo(
     () =>
-      Boolean(user && items.length > 0 && hasEnoughTokens && !hasExclusiveConflict && !isProcessing),
-    [hasEnoughTokens, hasExclusiveConflict, isProcessing, items.length, user],
+      Boolean(user && items.length > 0 && hasEnoughTokens && !isProcessing),
+    [hasEnoughTokens, isProcessing, items.length, user],
   );
 
   const handleCheckout = async () => {
-    if (!user || !canCheckout || hasExclusiveConflict) {
+    if (!user || !canCheckout) {
       return;
     }
 
@@ -85,80 +57,17 @@ export const CheckoutPage = () => {
         })),
       }).unwrap();
 
-      const createdAt = checkoutOrder.createdAt;
       const purchaseId = checkoutOrder.id;
-
-      const purchase = {
-        id: purchaseId,
-        createdAt,
-        total,
-        buyerId: user.id,
-        buyerDisplayName: user.displayName,
-        items,
-        status: checkoutOrder.status ?? 'COMPLETED',
-      };
 
       const loadedLicenses = await loadLicenses({ targetBuyerId: user.id }, true).unwrap();
       const licenses = loadedLicenses.filter((license) => license.purchaseId === purchaseId);
 
-      const buyerTransaction = {
-        id: `txn-purchase-${purchaseId}`,
-        createdAt,
-        userId: user.id,
-        userDisplayName: user.displayName,
-        type: 'PURCHASE' as const,
-        direction: 'DEBIT' as const,
-        amount: total,
-        status: 'COMPLETED' as const,
-        note: `Purchase of ${items.length} license(s)`,
-        relatedOrderId: purchaseId,
-      };
-
-      const producerRevenue = new Map<string, number>();
-      items.forEach((item) => {
-        const netAmount = Math.max(0, Math.floor(item.price * (1 - PLATFORM_COMMISSION_RATE)));
-        producerRevenue.set(
-          item.producerDisplayName,
-          (producerRevenue.get(item.producerDisplayName) ?? 0) + netAmount,
-        );
-      });
-
-      const producerTransactions = [...producerRevenue.entries()].map(
-        ([producerDisplayName, amount], index) => ({
-          id: `txn-sale-${purchaseId}-${index}`,
-          createdAt,
-          userId: buildProducerLedgerId(producerDisplayName),
-          userDisplayName: producerDisplayName,
-          type: 'SALE' as const,
-          direction: 'CREDIT' as const,
-          amount,
-          status: 'COMPLETED' as const,
-          note: `License sale for order ${purchaseId}`,
-          relatedOrderId: purchaseId,
-        }),
-      );
-
-      dispatch(addPurchase(purchase));
-      dispatch(addLicenseRecords(licenses));
-      dispatch(addTransactions([buyerTransaction, ...producerTransactions]));
-
-      dispatch(updateTokenBalance(user.tokenBalance - total));
       dispatch(clearCart());
-      dispatch(
-        pushNotification({
-          type: 'PURCHASE',
-          title: 'Покупка завершена',
-          description: `Заказ #${purchaseId} на ${total} токенов подтвержден.`,
-          actionPath: '/profile',
-          actionLabel: 'Открыть кабинет',
-          relatedEntityId: purchaseId,
-        }),
-      );
 
       setCreatedLicenses(licenses);
       setIsSuccess(true);
     } catch {
-      setCheckoutError('Не удалось оформить покупку на сервере. Проверьте баланс и попробуйте снова.');
+      setCheckoutError('Не удалось оформить покупку. Проверьте баланс и попробуйте снова.');
     } finally {
       setIsProcessing(false);
     }
@@ -187,7 +96,6 @@ export const CheckoutPage = () => {
           <strong>Покупка завершена</strong>
           <p className='page__subtitle'>
             Лицензии сформированы, транзакции записаны, баланс обновлён.
-            {env.useLocalData ? ' Режим local demo: операции сохраняются в клиентском state.' : ''}
           </p>
 
           <PurchasedContentAccess
@@ -228,16 +136,6 @@ export const CheckoutPage = () => {
 
           {!hasEnoughTokens ? (
             <small className='form-hint form-hint--danger'>Недостаточно токенов для оформления.</small>
-          ) : null}
-
-          {hasExclusiveConflict ? (
-            <small className='form-hint form-hint--danger'>
-              В корзине есть треки с уже проданной Exclusive-лицензией:
-              {' '}
-              {exclusiveConflicts.map((item) => item.title).join(', ')}.
-              {' '}
-              Удалите их, чтобы продолжить.
-            </small>
           ) : null}
 
           {checkoutError ? <small className='form-hint form-hint--danger'>{checkoutError}</small> : null}

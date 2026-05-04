@@ -1,14 +1,10 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { IoArrowForward as FiArrowRight, IoSearch as FiSearch } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '@/app/providers/store/hooks';
+import { selectSessionUser } from '@/entities/session/model/session.selectors';
+import { useGetSubscriptionsQuery } from '@/entities/subscription/api/subscriptions.api';
 import { useGetCatalogTracksQuery } from '@/entities/track/api/tracks.api';
-import {
-  selectFollowedProducerKeySet,
-  selectFollowedProducerNames,
-  selectRecentFollowEvents,
-} from '@/entities/subscription/model/subscription.selectors';
-import { normalizeProducerFollowKey } from '@/entities/subscription/model/subscription.types';
 import { getProducerPath, getTrackPath } from '@/shared/lib/marketplaceLinks';
 import { Input } from '@/shared/ui/input/Input';
 import { EmptyState } from '@/shared/ui/states/EmptyState';
@@ -18,15 +14,17 @@ import { TrackList } from '@/widgets/track-list/ui/TrackList';
 
 export const HomeDiscoveryPage = () => {
   const [query, setQuery] = useState('');
-  const followedProducerNames = useAppSelector(selectFollowedProducerNames);
-  const followedProducerKeySet = useAppSelector(selectFollowedProducerKeySet);
-  const recentFollowEvents = useAppSelector(selectRecentFollowEvents(6));
+  const sessionUser = useAppSelector(selectSessionUser);
+  const { data: subscriptions = [] } = useGetSubscriptionsQuery(
+    { targetBuyerId: sessionUser?.id ?? '' },
+    { skip: !sessionUser },
+  );
 
   const trendingQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 12, sort: 'popular' });
   const newQuery = useGetCatalogTracksQuery({ page: 1, pageSize: 12, sort: 'newest' });
   const followedQuery = useGetCatalogTracksQuery(
     { page: 1, pageSize: 120, sort: 'newest' },
-    { skip: followedProducerNames.length === 0 },
+    { skip: subscriptions.length === 0 },
   );
   const liveSearchQuery = useGetCatalogTracksQuery(
     { page: 1, pageSize: 8, q: query, sort: 'popular' },
@@ -43,19 +41,21 @@ export const HomeDiscoveryPage = () => {
       });
     });
 
-    return Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
+    return Array.from(map.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
   }, [trendingQuery.data?.items]);
+
+  const subscribedProducerIds = useMemo(() => {
+    return new Set(subscriptions.map((subscription) => subscription.profileUserId).filter(Boolean));
+  }, [subscriptions]);
 
   const followedTracks = useMemo(() => {
     const source = followedQuery.data?.items ?? [];
 
     return source
-      .filter((track) => followedProducerKeySet.has(normalizeProducerFollowKey(track.producerDisplayName)))
+      .filter((track) => track.producerId && subscribedProducerIds.has(track.producerId))
       .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
       .slice(0, 12);
-  }, [followedProducerKeySet, followedQuery.data?.items]);
+  }, [followedQuery.data?.items, subscribedProducerIds]);
 
   const followedReleaseHighlights = useMemo(() => {
     return followedTracks.slice(0, 5);
@@ -142,22 +142,22 @@ export const HomeDiscoveryPage = () => {
           <Link className='page-section__action' to='/producers'>Управлять подписками</Link>
         </div>
 
-        {followedProducerNames.length === 0 ? (
+        {subscriptions.length === 0 ? (
           <EmptyState
             title='Подписок пока нет'
             description='Подпишитесь на продюсеров, чтобы видеть их новые треки в Discovery.'
           />
         ) : null}
 
-        {followedProducerNames.length > 0 && followedQuery.isLoading ? <LoadingState message='Загружаем треки подписок...' /> : null}
+        {subscriptions.length > 0 && followedQuery.isLoading ? <LoadingState message='Загружаем треки подписок...' /> : null}
 
-        {followedProducerNames.length > 0 && followedQuery.isError ? (
+        {subscriptions.length > 0 && followedQuery.isError ? (
           <ErrorState message='Не удалось загрузить раздел подписок.' />
         ) : null}
 
-        {followedProducerNames.length > 0 && followedTracks.length > 0 ? <TrackList tracks={followedTracks} /> : null}
+        {subscriptions.length > 0 && followedTracks.length > 0 ? <TrackList tracks={followedTracks} /> : null}
 
-        {followedProducerNames.length > 0 && !followedQuery.isLoading && followedTracks.length === 0 ? (
+        {subscriptions.length > 0 && !followedQuery.isLoading && followedTracks.length === 0 ? (
           <EmptyState title='Новых треков от подписок пока нет' />
         ) : null}
 
@@ -174,26 +174,9 @@ export const HomeDiscoveryPage = () => {
                   <Link to={getTrackPath(track.id)}>{track.title}</Link>
                   <small>
                     <Link to={getProducerPath(track.producerDisplayName)}>{track.producerDisplayName}</Link>
-                    {' • '}
+                    {' · '}
                     {new Date(track.createdAt).toLocaleDateString('ru-RU')}
                   </small>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {recentFollowEvents.length > 0 ? (
-          <div className='panel followed-feed-events'>
-            <h3 className='page-section__title page-section__title--compact'>События подписок</h3>
-            <ul>
-              {recentFollowEvents.map((event) => (
-                <li key={event.id}>
-                  <strong>{event.type === 'FOLLOWED' ? 'Подписка' : 'Отписка'}</strong>
-                  {' • '}
-                  {event.producerDisplayName}
-                  {' • '}
-                  <small>{new Date(event.createdAt).toLocaleString('ru-RU')}</small>
                 </li>
               ))}
             </ul>

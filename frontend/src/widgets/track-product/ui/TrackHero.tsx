@@ -1,7 +1,6 @@
 ﻿import {
   IoBookmark as FaBookmark,
   IoBookmark as FaRegBookmark,
-  IoEye as FiEye,
   IoExpandSharp,
   IoHeart as FaHeart,
   IoHeart as FaRegHeart,
@@ -15,7 +14,6 @@ import type { TrackSummary } from '@/entities/track/model/track.types';
 interface TrackHeroProps {
   track: TrackSummary;
   likesCount: number;
-  viewsCount: number;
   liked: boolean;
   favorited: boolean;
   isPlaying: boolean;
@@ -28,7 +26,6 @@ interface TrackHeroProps {
 export const TrackHero = ({
   track,
   likesCount,
-  viewsCount,
   liked,
   favorited,
   isPlaying,
@@ -87,10 +84,6 @@ export const TrackHero = ({
         </div>
 
         <div className='track-scene__social'>
-          <span className='track-meta-pill track-meta-pill--social' aria-label={`Просмотры: ${viewsCount}`}>
-            <FiEye aria-hidden='true' />
-            {viewsCount}
-          </span>
           <span className='track-meta-pill'>от {track.prices.basic} ток.</span>
         </div>
 

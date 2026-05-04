@@ -13,6 +13,14 @@ export interface FollowedProducerEntry {
   source: ProducerFollowSource;
 }
 
+export interface SubscriptionRecord {
+  id: string;
+  buyerId: string;
+  producerId: string;
+  producerDisplayName: string;
+  createdAt: string;
+}
+
 export interface ProducerFollowEvent {
   id: string;
   createdAt: string;

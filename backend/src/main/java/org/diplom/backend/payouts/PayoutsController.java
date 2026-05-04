@@ -46,8 +46,15 @@ class PayoutsController {
 
     @PostMapping
     @AllowedRoles({AppRole.PRODUCER})
-    ApiResponse<PayoutDto> request(@Valid @RequestBody PayoutCreateRequest dto) {
-        return new ApiResponse<>(service.request(dto));
+    ApiResponse<PayoutDto> request(
+        @CurrentSessionPrincipal SessionPrincipal principal,
+        @Valid @RequestBody PayoutCreateRequest dto
+    ) {
+        return new ApiResponse<>(service.request(new PayoutCreateRequest(
+            SessionPrincipalHelper.principalId(principal),
+            dto.amount(),
+            dto.note()
+        )));
     }
 
     @PatchMapping("/{payoutId}")

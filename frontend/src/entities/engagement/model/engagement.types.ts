@@ -19,8 +19,4 @@ export interface TrackComment {
 }
 
 export interface EngagementState {
-  likedTrackIds: string[];
-  favoriteTrackIds: string[];
-  viewCounts: Record<string, number>;
-  trackCommentsByTrackId: Record<string, TrackComment[]>;
 }

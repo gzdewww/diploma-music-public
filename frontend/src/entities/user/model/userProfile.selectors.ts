@@ -1,10 +1,8 @@
 ﻿import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/app/providers/store/store';
 import { selectSessionUser } from '@/entities/session/model/session.selectors';
-import type { AppRole } from '@/entities/session/model/session.types';
-import type { UserProfile } from '@/entities/user/model/userProfile.types';
 import {
-  buildFallbackProfile,
+  createDefaultUserProfile,
   findProfileByIdentity,
 } from '@/entities/user/model/userProfile.utils';
 
@@ -44,22 +42,6 @@ export const selectUserProfileByIdentity = (identity: string) => (state: RootSta
   return findProfileByIdentity(state.userProfiles.profilesById, identity);
 };
 
-export const selectResolvedUserProfileByIdentity = (
-  identity: string,
-  fallbackRole: AppRole = 'BUYER',
-) => (state: RootState): UserProfile | null => {
-  const trimmedIdentity = identity.trim();
-
-  if (!trimmedIdentity) {
-    return null;
-  }
-
-  return (
-    findProfileByIdentity(state.userProfiles.profilesById, trimmedIdentity) ??
-    buildFallbackProfile(trimmedIdentity, fallbackRole)
-  );
-};
-
 export const selectSessionUserProfile = createSelector(
   selectSessionUser,
   selectUserProfilesById,
@@ -70,7 +52,13 @@ export const selectSessionUserProfile = createSelector(
 
     return (
       profilesById[sessionUser.id] ??
-      buildFallbackProfile(sessionUser.displayName, sessionUser.role)
+      createDefaultUserProfile({
+        userId: sessionUser.id,
+        displayName: sessionUser.displayName,
+        role: sessionUser.role,
+        avatarUrl: sessionUser.avatarUrl ?? null,
+        isVerified: sessionUser.isVerified,
+      })
     );
   },
 );

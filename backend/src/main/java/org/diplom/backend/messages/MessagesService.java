@@ -38,6 +38,26 @@ class MessagesService {
         return history;
     }
 
+    List<MessageConversationDto> conversations(String userId) {
+        return repo.findBySenderIdOrRecipientIdOrderByCreatedAtDesc(userId, userId).stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    message -> message.senderId.equals(userId) ? message.recipientId : message.senderId,
+                    message -> new MessageConversationDto(
+                        message.chatId,
+                        message.senderId.equals(userId) ? message.recipientId : message.senderId,
+                        message.content,
+                        message.createdAt.toString()
+                    ),
+                    (left, right) -> left,
+                    java.util.LinkedHashMap::new
+                )
+            )
+            .values()
+            .stream()
+            .toList();
+    }
+
     MessageDto saveMessage(String senderId, String recipientId, String content) {
         String sanitizedRecipientId = requireUserId(recipientId, "recipientId");
         String sanitizedContent = validateContent(content);

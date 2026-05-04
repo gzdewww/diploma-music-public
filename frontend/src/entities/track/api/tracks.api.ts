@@ -1,13 +1,6 @@
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/shared/api/baseApi';
 import { env } from '@/shared/config/env';
-import {
-  createLocalTrackFromUpload,
-  getLocalCatalog,
-  getLocalTrackById,
-  hasLocalUploadedPreviewHash,
-  updateLocalTrackLifecycle,
-} from '@/entities/track/api/localCatalog';
 import type { ApiEnvelope } from '@/shared/api/types';
 import type {
   CatalogTracksParams,
@@ -22,9 +15,10 @@ export interface TrackLifecycleUpdatePayload {
   lifecycleStatus: TrackLifecycleStatus;
 }
 
-type BackendTrack = Omit<TrackSummary, 'likes' | 'isPublished' | 'isArchived' | 'album'> & {
+type BackendTrack = Omit<TrackSummary, 'likes' | 'isPublished' | 'isArchived' | 'album' | 'isExclusiveSold'> & {
   likesCount?: number;
   purchasesCount?: number;
+  exclusiveSold?: boolean;
 };
 
 interface FileUploadResponse {
@@ -35,15 +29,6 @@ interface FileUploadResponse {
 }
 
 const unwrap = <T>(result: unknown): T => (result as ApiEnvelope<T>).data;
-
-const duplicateFileError = {
-  status: 409,
-  data: {
-    code: 'CONFLICT_ERROR',
-    message: 'Такой аудиофайл уже загружен на платформу.',
-    details: null,
-  },
-} as FetchBaseQueryError;
 
 const resolveBackendAssetUrl = (url: string) => {
   if (!url || /^(https?:|blob:|data:)/i.test(url) || url.startsWith('/audio/') || url.startsWith('/covers/')) {
@@ -62,13 +47,12 @@ const enrich = (track: BackendTrack): TrackSummary => ({
   ...track,
   previewUrl: resolveBackendAssetUrl(track.previewUrl),
   likes: track.likesCount ?? 0,
+  isExclusiveSold: Boolean(track.exclusiveSold),
   isPublished: track.lifecycleStatus === 'PUBLISHED',
   isArchived: track.lifecycleStatus === 'ARCHIVED',
   album: undefined,
   coverUrl: track.coverUrl ? resolveBackendAssetUrl(track.coverUrl) : undefined,
 });
-
-const shouldUseLocalMock = env.useLocalData && import.meta.env.DEV;
 
 const toHex = (buffer: ArrayBuffer) => {
   return Array.from(new Uint8Array(buffer))
@@ -114,11 +98,6 @@ export const tracksApi = baseApi.injectEndpoints({
     getCatalogTracks: builder.query<CatalogTracksResponse, CatalogTracksParams | void>({
       async queryFn(arg, _api, _extraOptions, baseQuery) {
         const params = arg ?? {};
-
-        if (shouldUseLocalMock) {
-          return { data: getLocalCatalog(params) };
-        }
-
         const result = await baseQuery({ url: '/api/tracks/catalog', params });
         if (result.error) return { error: result.error as FetchBaseQueryError };
 
@@ -137,19 +116,6 @@ export const tracksApi = baseApi.injectEndpoints({
 
     getTrackById: builder.query<TrackSummary, string>({
       async queryFn(trackId, _api, _extraOptions, baseQuery) {
-        if (shouldUseLocalMock) {
-          const localTrack = getLocalTrackById(trackId);
-          if (!localTrack) {
-            return {
-              error: {
-                status: 404,
-                data: { message: 'Track not found in local catalog' },
-              } as FetchBaseQueryError,
-            };
-          }
-          return { data: localTrack };
-        }
-
         const result = await baseQuery({ url: `/api/tracks/${trackId}` });
         if (result.error) return { error: result.error as FetchBaseQueryError };
         return { data: enrich(unwrap<BackendTrack>(result.data)) };
@@ -160,21 +126,6 @@ export const tracksApi = baseApi.injectEndpoints({
     createTrack: builder.mutation<{ id: string; lifecycleStatus: TrackLifecycleStatus }, TrackUploadPayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
         const previewFileHashPromise = calculateFileHash(payload.previewFile);
-
-        if (shouldUseLocalMock) {
-          const previewFileHash = await previewFileHashPromise;
-
-          if (hasLocalUploadedPreviewHash(previewFileHash)) {
-            return { error: duplicateFileError };
-          }
-
-          const track = createLocalTrackFromUpload(payload, {
-            producerDisplayName: 'local.producer',
-            publishNow: payload.publishNow ?? true,
-            previewFileHash,
-          });
-          return { data: { id: track.id, lifecycleStatus: track.lifecycleStatus } };
-        }
 
         const uploadFile = async (file: File) => {
           const uploadResult = await baseQuery({
@@ -233,20 +184,6 @@ export const tracksApi = baseApi.injectEndpoints({
 
     updateTrackLifecycle: builder.mutation<TrackSummary, TrackLifecycleUpdatePayload>({
       async queryFn(payload, _api, _extraOptions, baseQuery) {
-        if (shouldUseLocalMock) {
-          const localTrack = updateLocalTrackLifecycle(payload.trackId, payload.lifecycleStatus);
-          if (!localTrack) {
-            return {
-              error: {
-                status: 404,
-                data: { message: 'Track not found in local catalog' },
-              } as FetchBaseQueryError,
-            };
-          }
-
-          return { data: localTrack };
-        }
-
         const result = await baseQuery({
           url: `/api/tracks/${payload.trackId}/lifecycle`,
           method: 'PATCH',

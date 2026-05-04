@@ -11,6 +11,7 @@ export interface TrackSummary {
   id: string;
   title: string;
   producerDisplayName: string;
+  producerId?: string;
   album?: string;
   coverUrl?: string;
   genres: string[];
@@ -20,6 +21,7 @@ export interface TrackSummary {
   previewUrl: string;
   prices: TrackPriceTable;
   likes: number;
+  isExclusiveSold: boolean;
   lifecycleStatus: TrackLifecycleStatus;
   isPublished: boolean;
   isArchived: boolean;

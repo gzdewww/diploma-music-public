@@ -31,6 +31,13 @@ class MessagesController {
         return new ApiResponse<>(service.history(userId, withUserId));
     }
 
+    @GetMapping("/conversations")
+    @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
+    ApiResponse<List<MessageConversationDto>> conversations(@CurrentSessionPrincipal SessionPrincipal principal) {
+        String userId = SessionPrincipalHelper.principalId(principal);
+        return new ApiResponse<>(service.conversations(userId));
+    }
+
     @PostMapping
     @AllowedRoles({AppRole.BUYER, AppRole.PRODUCER, AppRole.ADMIN, AppRole.MODERATOR})
     ApiResponse<MessageDto> create(

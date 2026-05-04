@@ -12,3 +12,10 @@ record CommentDto(
     String createdAt
 ) {
 }
+
+record CommentCreateRequest(
+    @NotBlank String trackId,
+    String parentId,
+    @NotBlank String content
+) {
+}

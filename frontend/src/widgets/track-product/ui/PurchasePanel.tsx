@@ -66,10 +66,6 @@ export const PurchasePanel = ({
           </span>
         </button>
       </div>
-
-      <p className='purchase-panel__note'>
-        Покупка в текущем MVP работает через cart/checkout flow без прямой оплаты на этой странице.
-      </p>
     </section>
   );
 };

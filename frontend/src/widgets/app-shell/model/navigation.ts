@@ -21,7 +21,7 @@ export const buyerNavItems: AppNavItem[] = [
 ];
 
 export const producerNavItems: AppNavItem[] = [
-  { to: '/studio', label: 'Студия', hint: 'Сводка и KPI' },
+  { to: '/studio', label: 'Студия', hint: 'Сводка продаж' },
   { to: '/messages', label: 'Сообщения', hint: 'Связь с покупателями' },
   { to: '/studio/tracks', label: 'Мои треки', hint: 'Управление релизами' },
   { to: '/studio/upload', label: 'Загрузить трек', hint: 'Новый релиз' },

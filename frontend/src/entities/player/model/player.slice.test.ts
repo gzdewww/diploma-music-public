@@ -19,6 +19,7 @@ const sampleTrack = {
   previewUrl: '/audio/sample.mp3',
   prices: { basic: 10, premium: 20, exclusive: 30 },
   likes: 0,
+  isExclusiveSold: false,
   lifecycleStatus: 'PUBLISHED' as const,
   isPublished: true,
   isArchived: false,
